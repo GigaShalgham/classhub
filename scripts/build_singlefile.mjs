@@ -20,6 +20,11 @@ const pub = join(root, 'public');
 // سورسِ هر دو صفحه جای می‌گیرد تا آیکون‌ها بدون درخواست اضافه inline باشند.
 const icons = readFileSync(join(pub, 'inc', 'icons.html'), 'utf8').trim();
 
+// لایه‌ی v5 ادمین: قطعه‌ی CSSِ مخصوص پنل — اگر هست، بعد از style.css می‌آید
+// (فقط کلاس‌های پنل را بازنویسی می‌کند؛ صفحه‌ی دانش‌آموز بدون تغییر می‌ماند).
+let adminV5Css = '';
+try { adminV5Css = readFileSync(join(root, 'scripts', 'v5', 'css', '91_admin_v5.css'), 'utf8'); } catch { /* اختیاری */ }
+
 // حذف import/export برای باندل به‌صورت اسکریپت کلاسیک (بدون ماژول).
 // این فایل‌ها فقط import ساده‌ی نام‌ها دارند (default export ندارند).
 function stripModuleSyntax(src) {
@@ -29,12 +34,12 @@ function stripModuleSyntax(src) {
     .replace(/^export\s+(?=(const|let|var|function|class)\b)/gm, '');
 }
 
-function bundle(srcPath, outPath, scriptTagRe, jsFiles) {
+function bundle(srcPath, outPath, scriptTagRe, jsFiles, extraCss = '') {
   const html = readFileSync(srcPath, 'utf8');
   if (!scriptTagRe.test(html)) {
     throw new Error(`${srcPath}: source markers missing — the source file appears already built/corrupted; restore it from git`);
   }
-  const css = readFileSync(join(pub, 'css', 'style.css'), 'utf8');
+  const css = readFileSync(join(pub, 'css', 'style.css'), 'utf8') + extraCss;
   const js = jsFiles.map((f) => stripModuleSyntax(readFileSync(join(pub, 'js', f), 'utf8'))).join('\n;\n');
   if (/<\/script/i.test(js)) {
     throw new Error(`JS bundle for ${srcPath} contains "</script" — would break inline script`);
@@ -70,6 +75,7 @@ const kb = (s) => (Buffer.byteLength(s, 'utf8') / 1024).toFixed(1);
     join(pub, 'admin', 'index.src.html'), join(pub, 'admin', 'index.html'),
     /<script type="module" src="\/js\/admin\.js"><\/script>/,
     ['utils.js', 'jdate.js', 'schedule.js', 'admin.js'],
+    adminV5Css,
   );
   console.log(`admin/index.html ساخته شد: ${kb(out)}KB (css inline: ${kb(css)}KB، js inline: ${kb(js)}KB)`);
 }

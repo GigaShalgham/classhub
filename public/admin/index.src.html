@@ -56,11 +56,28 @@
 
     <!-- admin dashboard -->
     <div id="adminView" class="hidden">
-      <div class="page-hero">
-        <h1 class="page-hero__title"><svg class="i"><use href="#i-sliders"/></svg>مدیریت درس من</h1>
-        <p class="page-hero__sub">خوش آمدید، <span id="adminName">مدیر</span>! اینجا می‌توانید برنامه، تکالیف، مهلت‌ها و اطلاعیه‌ها را ویرایش کنید.</p>
-        <div class="hero-stats">
-          <div class="stat-chip"><svg class="i"><use href="#i-zap"/></svg>تغییرات بلافاصله برای کل کلاس نمایش داده می‌شود</div>
+      <div class="page-hero admin-hero">
+        <div class="admin-hero__head">
+          <div class="admin-hero__badge" aria-hidden="true"><svg class="i"><use href="#i-sliders"/></svg></div>
+          <div class="admin-hero__name">مدیریت درس من<small id="adminHeroSub">خوش آمدید! تغییرات بلافاصله برای کل کلاس نمایش داده می‌شود.</small></div>
+        </div>
+        <div class="admin-hero__stats" id="adminHeroStats">
+          <div class="stat-tile">
+            <div class="stat-tile__top"><span class="stat-tile__icon"><svg class="i"><use href="#i-calendar"/></svg></span><span class="stat-tile__value"><b id="statLessons">—</b><span class="stat-tile__unit">درس</span></span></div>
+            <div class="stat-tile__label">در هفته‌ی فعال</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-tile__top"><span class="stat-tile__icon"><svg class="i"><use href="#i-clipboard"/></svg></span><span class="stat-tile__value"><b id="statHomework">—</b><span class="stat-tile__unit">تکلیف</span></span></div>
+            <div class="stat-tile__label">ثبت‌شده برای این هفته</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-tile__top"><span class="stat-tile__icon"><svg class="i"><use href="#i-hourglass"/></svg></span><span class="stat-tile__value"><b id="statTasks">—</b><span class="stat-tile__unit">مهلت</span></span></div>
+            <div class="stat-tile__label">فعال برای دانش‌آموزان</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-tile__top"><span class="stat-tile__icon"><svg class="i"><use href="#i-megaphone"/></svg></span><span class="stat-tile__value"><b id="statAnns">—</b><span class="stat-tile__unit">اطلاعیه</span></span></div>
+            <div class="stat-tile__label">منتشرشده</div>
+          </div>
         </div>
       </div>
 
@@ -100,7 +117,7 @@
           </div>
         </div>
         <div class="admin-card">
-          <h2 class="admin-card__title">⏳ مهلت‌های این ماه</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-hourglass"/></svg></span><span>مهلت‌های این ماه</span></h2>
           <div class="admin-list" id="calMonthTasks"></div>
         </div>
       </section>
@@ -108,7 +125,7 @@
       <!-- ===== Lessons tab ===== -->
       <section class="admin-panel" id="tab-lessons" role="tabpanel">
         <div class="admin-card">
-          <h2 class="admin-card__title">🗓️ برنامه هفتگی کلاس</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-calendar"/></svg></span><span>برنامه هفتگی کلاس</span></h2>
           <div class="week-nav" role="group" aria-label="پیمایش هفته‌ها">
             <button class="btn btn--ghost btn--sm" id="weekPrev" type="button" title="هفته‌ی قبل">‹ هفته قبل</button>
             <span class="week-nav__label" id="weekLabel">هفته‌ی جاری</span>
@@ -138,7 +155,7 @@
         </div>
 
         <div class="admin-card">
-          <h2 class="admin-card__title">📝 تکالیف ثبت‌شده</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-clipboard"/></svg></span><span>تکالیف ثبت‌شده</span></h2>
           <p class="field__hint" style="margin-top:-8px;">تکالیفِ <span id="hwWeekNote">هفته‌ی جاری</span> — برای ویرایش هرکدام، در جدول بالا روی دکمه 📝 همان خانه بزنید.</p>
           <div class="admin-list" id="lessonsList"></div>
         </div>
@@ -147,7 +164,7 @@
       <!-- ===== Bells tab ===== -->
       <section class="admin-panel hidden" id="tab-bells" role="tabpanel">
         <div class="admin-card">
-          <h2 class="admin-card__title">🔔 زنگ‌های هفته</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-bell"/></svg></span><span>زنگ‌های هفته</span></h2>
           <p class="field__hint" style="margin-top:-10px;">
             ساختار کلاس خودتان را بسازید: هر روز چند زنگ دارد و هر زنگ چه ساعتی شروع و پایان می‌یابد. برنامه‌ی هفتگی و زنگ‌های گردشی بر اساس همین زنگ‌ها ساخته می‌شوند. ترتیب زنگ‌ها بر اساس ساعت شروعِ همان روز چیده می‌شود. اگر زنگی را حذف کنید، درسِ آن زنگ فقط از برنامه پنهان می‌شود (از بین نمی‌رود).
           </p>
@@ -164,7 +181,7 @@
       <!-- ===== Tasks tab ===== -->
       <section class="admin-panel hidden" id="tab-tasks" role="tabpanel">
         <div class="admin-card">
-          <h2 class="admin-card__title">➕ ایجاد مهلت / تکلیف زمان‌دار</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-hourglass"/></svg></span><span>ایجاد مهلت / تکلیف زمان‌دار</span></h2>
           <form id="taskForm" novalidate>
             <input type="hidden" id="taskId">
             <div class="form-grid">
@@ -212,7 +229,7 @@
           </form>
         </div>
         <div class="admin-card">
-          <h2 class="admin-card__title">📋 مهلت‌های موجود</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-list"/></svg></span><span>مهلت‌های موجود</span></h2>
           <div class="admin-list" id="tasksList"></div>
         </div>
       </section>
@@ -220,7 +237,7 @@
       <!-- ===== Announcements tab ===== -->
       <section class="admin-panel hidden" id="tab-announcements" role="tabpanel">
         <div class="admin-card">
-          <h2 class="admin-card__title">➕ انتشار اطلاعیه</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-megaphone"/></svg></span><span>انتشار اطلاعیه</span></h2>
           <form id="annForm" novalidate>
             <input type="hidden" id="annId">
             <div class="field">
@@ -244,7 +261,7 @@
           </form>
         </div>
         <div class="admin-card">
-          <h2 class="admin-card__title">📋 اطلاعیه‌های منتشرشده</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-message"/></svg></span><span>اطلاعیه‌های منتشرشده</span></h2>
           <div class="admin-list" id="annsList"></div>
         </div>
       </section>
@@ -252,7 +269,7 @@
       <!-- ===== Handouts tab ===== -->
       <section class="admin-panel hidden" id="tab-handouts" role="tabpanel">
         <div class="admin-card">
-          <h2 class="admin-card__title" id="handoutFormTitle">➕ افزودن جزوه/تمرین</h2>
+          <h2 class="admin-card__title" id="handoutFormTitle"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-file"/></svg></span><span>افزودن جزوه/تمرین</h2>
           <form id="handoutForm" novalidate class="form-grid">
             <input type="hidden" id="handoutId">
             <div class="field">
@@ -284,7 +301,7 @@
           </form>
         </div>
         <div class="admin-card">
-          <h2 class="admin-card__title">📚 جزوات و تمارین بارگذاری‌شده</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-book"/></svg></span><span>جزوات و تمارین بارگذاری‌شده</span></h2>
           <div class="admin-list" id="handoutsList"></div>
         </div>
       </section>
@@ -292,7 +309,7 @@
       <!-- ===== Subjects tab ===== -->
       <section class="admin-panel hidden" id="tab-subjects" role="tabpanel">
         <div class="admin-card">
-          <h2 class="admin-card__title">➕ افزودن درس جدید</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-layers"/></svg></span><span>افزودن درس جدید</span></h2>
           <form id="subjectForm" novalidate class="form-grid">
             <div class="field">
               <label class="field__label" for="subjectName">نام درس <span class="field__req">*</span></label>
@@ -315,7 +332,7 @@
           </form>
         </div>
         <div class="admin-card">
-          <h2 class="admin-card__title">🎨 درس‌های تعریف‌شده</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-bookmark"/></svg></span><span>درس‌های تعریف‌شده</span></h2>
           <div class="admin-list" id="subjectsList"></div>
         </div>
       </section>
@@ -323,7 +340,7 @@
       <!-- ===== API keys tab ===== -->
       <section class="admin-panel hidden" id="tab-apikeys" role="tabpanel">
         <div class="admin-card">
-          <h2 class="admin-card__title">🔑 کلیدهای API (برای ربات/برنامه‌های بیرونی)</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-key"/></svg></span><span>کلیدهای API (برای ربات/برنامه‌های بیرونی)</span></h2>
           <p class="admin-note">
             با کلید API می‌توانید برنامه‌ی کلاس، تکالیف و اطلاعیه‌ها را از هر برنامه‌ی دیگری بخوانید
             (مثلاً ربات تلگرام) یا از بیرون مهلت/اطلاعیه ثبت کنید. کلید مثل گذرواژه است —
@@ -357,7 +374,7 @@
       <!-- ===== Settings tab ===== -->
       <section class="admin-panel hidden" id="tab-settings" role="tabpanel">
         <div class="admin-card">
-          <h2 class="admin-card__title">⚙️ تنظیمات ظاهر سایت</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-settings"/></svg></span><span>تنظیمات ظاهر سایت</span></h2>
           <form id="settingsForm" novalidate>
             <div class="field">
               <label class="field__label" for="setClassName">نام کلاس</label>
@@ -378,7 +395,7 @@
         </div>
 
         <div class="admin-card">
-          <h2 class="admin-card__title">☁️ انبار فایل تلگرام (فضای بیشتر)</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-cloud"/></svg></span><span>انبار فایل تلگرام (فضای بیشتر)</span></h2>
           <p class="admin-note">
             پیوست‌ها به‌جای دیتابیس کوچک، به چتِ خصوصی خودتان در تلگرام فرستاده می‌شوند و فقط
             شناسه‌شان اینجا ذخیره می‌شود؛ دانش‌آموز موقع دانلود، فایل را از تلگرام می‌گیرد.
@@ -406,7 +423,7 @@
         </div>
 
         <div class="admin-card">
-          <h2 class="admin-card__title">🔄 زنگ‌های گردشی</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-refresh"/></svg></span><span>زنگ‌های گردشی</span></h2>
           <p class="admin-note">
             این زنگ‌ها هفته‌به‌هفته بین دو درس می‌چرخند. اگر برنامه‌ی مدرسه با چیزی که سایت نشان می‌دهد فرق دارد
             (مثلاً تعطیلی، جابه‌جایی معلم یا هفته‌ی گم‌شده)، با یک کلیک هفته‌ی فعلی را درست کنید —

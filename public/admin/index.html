@@ -3214,6 +3214,193 @@ h1, h2, h3, h4 { line-height: 1.5; }
     print-color-adjust: exact;
   }
 }
+/* ================================================================
+   پنل مدیریت — ارتقای دیزاین v5 (روی بخش‌های موجود سوار می‌شود:
+   فقط چیزهایی را بازنویسی می‌کند که شکلِ جدید می‌گیرند؛
+   گریدِ ویرایش، تقویم ماهانه و شیت‌ها از قواعدِ موجود استفاده می‌کنند)
+   ================================================================ */
+
+/* ---------- نوارِ وضعیتِ مدیریت (هیروی ادمین) ---------- */
+.admin-hero {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(16px, 2.4vw, 28px);
+  border: 1px solid rgba(17, 34, 62, 0.35);
+  border-radius: 22px;
+  background: linear-gradient(135deg, #22385C 0%, #3D5C8A 58%, #46618F 100%);
+  color: #fff;
+}
+.admin-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1.5px);
+  background-size: 22px 22px;
+  opacity: 0.5;
+  mask-image: linear-gradient(115deg, transparent 42%, #000 100%);
+  -webkit-mask-image: linear-gradient(115deg, transparent 42%, #000 100%);
+  pointer-events: none;
+}
+.admin-hero__head { position: relative; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-width: 0; }
+.admin-hero__badge {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.13);
+  color: #fff;
+}
+.admin-hero__badge .i { width: 22px; height: 22px; }
+.admin-hero__name {
+  min-width: 0;
+  flex: 1 1 auto;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(16px, 1.2vw + 12px, 20px);
+  line-height: 1.5;
+  color: #fff;
+}
+.admin-hero__name small {
+  display: block;
+  margin-top: 1px;
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 1.7;
+  color: rgba(255, 255, 255, 0.85);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin-hero__stats {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+/* همان کاشی شیشه‌ای هیروی دانش‌آموز — یک زبانِ بصری */
+.admin-hero .stat-tile { animation: none; }
+.admin-hero .stat-tile__label, .admin-hero .stat-tile__unit { color: rgba(255, 255, 255, 0.88); }
+@media (max-width: 639px) {
+  .admin-hero { padding: 14px; border-radius: 18px; }
+  .admin-hero__badge { width: 38px; height: 38px; border-radius: 11px; }
+  .admin-hero__badge .i { width: 19px; height: 19px; }
+  .admin-hero__name small { white-space: normal; }
+}
+
+/* ---------- تب‌های مدیریت — چسبانِ قطعه‌ای ---------- */
+.admin-tabs {
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 6px 18px -12px rgba(30, 37, 51, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+.admin-tab {
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: 10px;
+  color: var(--sub);
+  line-height: 1.6;
+}
+.admin-tab:hover { color: var(--text); background: var(--surface-2); }
+.admin-tab--active {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 4px 12px -4px rgba(53, 99, 160, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+.admin-tab--active .i { opacity: 1; }
+.admin-tab .i { opacity: 0.75; }
+.admin-tab--active:hover { background: #2D568E; color: #fff; }
+
+/* ---------- کارت‌ها: سرِ کارت با نشانِ رنگی ---------- */
+.admin-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  background: linear-gradient(180deg, var(--surface) 0%, #FFFFFF 100%);
+  box-shadow: var(--shadow-xs), 0 1px 0 rgba(255, 255, 255, 0.9) inset;
+}
+.admin-card__title {
+  gap: 11px;
+  margin: 0 0 16px;
+  padding-bottom: 13px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-md);
+}
+.admin-card__title .i { width: 18px; height: 18px; opacity: 0.9; }
+/* نشانِ آیکونِ سرِ کارت — همان الگوی هیرو/کاشی‌ها */
+.title-chip {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 11px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.title-chip .i { width: 17px; height: 17px; }
+.title-chip--green { background: var(--mint); color: var(--mint-deep); }
+.title-chip--pink { background: var(--pink); color: var(--pink-deep); }
+.title-chip--cream { background: var(--cream); color: var(--cream-deep); }
+.title-chip--blue { background: var(--blue); color: var(--blue-deep); }
+.admin-card__title > span:last-child { min-width: 0; }
+
+/* ---------- ردیف‌های فهرست ---------- */
+.admin-row {
+  gap: 10px 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+}
+.admin-row:hover { border-color: var(--border-strong); box-shadow: var(--shadow-xs); }
+.admin-row__title { display: flex; align-items: center; gap: 7px; font-size: var(--fs-sm); }
+.admin-row__title .i { width: 15px; height: 15px; color: var(--accent); flex-shrink: 0; }
+.admin-row__sub { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: var(--fs-xs); line-height: 1.7; color: var(--sub); }
+.admin-row__sub .i { width: 13px; height: 13px; flex-shrink: 0; opacity: 0.8; }
+.admin-row > .btn { flex-shrink: 0; }
+
+/* ---------- فرم‌ها ---------- */
+.field__label { display: flex; align-items: center; gap: 5px; }
+.input, .select, .textarea { border-width: 1.5px; border-radius: 12px; }
+.input:hover, .select:hover, .textarea:hover { border-color: var(--ink-3); background: var(--surface-2); }
+.form-grid { gap: 4px 16px; }
+.btn-row { margin-top: 6px; }
+.btn--primary {
+  background: linear-gradient(180deg, #4074B8 0%, var(--accent) 100%);
+  box-shadow: 0 6px 16px -8px rgba(53, 99, 160, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+.btn--primary:hover { background: linear-gradient(180deg, #4A7FC0 0%, #2D568E 100%); }
+
+/* ---------- ورود: هم‌ترازی با هویتِ v5 ---------- */
+.login-card { border-radius: 26px; }
+.login-card__logo { border-radius: 19px; }
+
+/* ---------- تقویم: قواعدِ نرم‌تر برای سلول‌ها ---------- */
+.cal-head { gap: 8px; }
+.cal-title { flex: 1 1 auto; text-align: center; margin: 0; }
+
+/* ---------- موبایل: نوارِ تب و کارت‌ها ---------- */
+@media (max-width: 639px) {
+  .admin-tab { min-height: 36px; padding: 0 10px; border-radius: 9px; font-size: var(--fs-xs); }
+  .admin-tab .i { width: 14px; height: 14px; }
+  .admin-card { border-radius: 16px; padding: 14px; }
+  .admin-card__title { gap: 9px; font-size: var(--fs-sm); padding-bottom: 11px; }
+  .title-chip { width: 30px; height: 30px; border-radius: 9px; }
+  .title-chip .i { width: 15px; height: 15px; }
+  .admin-row { padding: 10px 11px; }
+  .admin-row__title { font-size: var(--fs-xs); }
+  .admin-row__sub { font-size: 11px; }
+}
 
 </style>
 </head>
@@ -3311,11 +3498,28 @@ h1, h2, h3, h4 { line-height: 1.5; }
 
     <!-- admin dashboard -->
     <div id="adminView" class="hidden">
-      <div class="page-hero">
-        <h1 class="page-hero__title"><svg class="i"><use href="#i-sliders"/></svg>مدیریت درس من</h1>
-        <p class="page-hero__sub">خوش آمدید، <span id="adminName">مدیر</span>! اینجا می‌توانید برنامه، تکالیف، مهلت‌ها و اطلاعیه‌ها را ویرایش کنید.</p>
-        <div class="hero-stats">
-          <div class="stat-chip"><svg class="i"><use href="#i-zap"/></svg>تغییرات بلافاصله برای کل کلاس نمایش داده می‌شود</div>
+      <div class="page-hero admin-hero">
+        <div class="admin-hero__head">
+          <div class="admin-hero__badge" aria-hidden="true"><svg class="i"><use href="#i-sliders"/></svg></div>
+          <div class="admin-hero__name">مدیریت درس من<small id="adminHeroSub">خوش آمدید! تغییرات بلافاصله برای کل کلاس نمایش داده می‌شود.</small></div>
+        </div>
+        <div class="admin-hero__stats" id="adminHeroStats">
+          <div class="stat-tile">
+            <div class="stat-tile__top"><span class="stat-tile__icon"><svg class="i"><use href="#i-calendar"/></svg></span><span class="stat-tile__value"><b id="statLessons">—</b><span class="stat-tile__unit">درس</span></span></div>
+            <div class="stat-tile__label">در هفته‌ی فعال</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-tile__top"><span class="stat-tile__icon"><svg class="i"><use href="#i-clipboard"/></svg></span><span class="stat-tile__value"><b id="statHomework">—</b><span class="stat-tile__unit">تکلیف</span></span></div>
+            <div class="stat-tile__label">ثبت‌شده برای این هفته</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-tile__top"><span class="stat-tile__icon"><svg class="i"><use href="#i-hourglass"/></svg></span><span class="stat-tile__value"><b id="statTasks">—</b><span class="stat-tile__unit">مهلت</span></span></div>
+            <div class="stat-tile__label">فعال برای دانش‌آموزان</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-tile__top"><span class="stat-tile__icon"><svg class="i"><use href="#i-megaphone"/></svg></span><span class="stat-tile__value"><b id="statAnns">—</b><span class="stat-tile__unit">اطلاعیه</span></span></div>
+            <div class="stat-tile__label">منتشرشده</div>
+          </div>
         </div>
       </div>
 
@@ -3355,7 +3559,7 @@ h1, h2, h3, h4 { line-height: 1.5; }
           </div>
         </div>
         <div class="admin-card">
-          <h2 class="admin-card__title">⏳ مهلت‌های این ماه</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-hourglass"/></svg></span><span>مهلت‌های این ماه</span></h2>
           <div class="admin-list" id="calMonthTasks"></div>
         </div>
       </section>
@@ -3363,7 +3567,7 @@ h1, h2, h3, h4 { line-height: 1.5; }
       <!-- ===== Lessons tab ===== -->
       <section class="admin-panel" id="tab-lessons" role="tabpanel">
         <div class="admin-card">
-          <h2 class="admin-card__title">🗓️ برنامه هفتگی کلاس</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-calendar"/></svg></span><span>برنامه هفتگی کلاس</span></h2>
           <div class="week-nav" role="group" aria-label="پیمایش هفته‌ها">
             <button class="btn btn--ghost btn--sm" id="weekPrev" type="button" title="هفته‌ی قبل">‹ هفته قبل</button>
             <span class="week-nav__label" id="weekLabel">هفته‌ی جاری</span>
@@ -3393,7 +3597,7 @@ h1, h2, h3, h4 { line-height: 1.5; }
         </div>
 
         <div class="admin-card">
-          <h2 class="admin-card__title">📝 تکالیف ثبت‌شده</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-clipboard"/></svg></span><span>تکالیف ثبت‌شده</span></h2>
           <p class="field__hint" style="margin-top:-8px;">تکالیفِ <span id="hwWeekNote">هفته‌ی جاری</span> — برای ویرایش هرکدام، در جدول بالا روی دکمه 📝 همان خانه بزنید.</p>
           <div class="admin-list" id="lessonsList"></div>
         </div>
@@ -3402,7 +3606,7 @@ h1, h2, h3, h4 { line-height: 1.5; }
       <!-- ===== Bells tab ===== -->
       <section class="admin-panel hidden" id="tab-bells" role="tabpanel">
         <div class="admin-card">
-          <h2 class="admin-card__title">🔔 زنگ‌های هفته</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-bell"/></svg></span><span>زنگ‌های هفته</span></h2>
           <p class="field__hint" style="margin-top:-10px;">
             ساختار کلاس خودتان را بسازید: هر روز چند زنگ دارد و هر زنگ چه ساعتی شروع و پایان می‌یابد. برنامه‌ی هفتگی و زنگ‌های گردشی بر اساس همین زنگ‌ها ساخته می‌شوند. ترتیب زنگ‌ها بر اساس ساعت شروعِ همان روز چیده می‌شود. اگر زنگی را حذف کنید، درسِ آن زنگ فقط از برنامه پنهان می‌شود (از بین نمی‌رود).
           </p>
@@ -3419,7 +3623,7 @@ h1, h2, h3, h4 { line-height: 1.5; }
       <!-- ===== Tasks tab ===== -->
       <section class="admin-panel hidden" id="tab-tasks" role="tabpanel">
         <div class="admin-card">
-          <h2 class="admin-card__title">➕ ایجاد مهلت / تکلیف زمان‌دار</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-hourglass"/></svg></span><span>ایجاد مهلت / تکلیف زمان‌دار</span></h2>
           <form id="taskForm" novalidate>
             <input type="hidden" id="taskId">
             <div class="form-grid">
@@ -3467,7 +3671,7 @@ h1, h2, h3, h4 { line-height: 1.5; }
           </form>
         </div>
         <div class="admin-card">
-          <h2 class="admin-card__title">📋 مهلت‌های موجود</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-list"/></svg></span><span>مهلت‌های موجود</span></h2>
           <div class="admin-list" id="tasksList"></div>
         </div>
       </section>
@@ -3475,7 +3679,7 @@ h1, h2, h3, h4 { line-height: 1.5; }
       <!-- ===== Announcements tab ===== -->
       <section class="admin-panel hidden" id="tab-announcements" role="tabpanel">
         <div class="admin-card">
-          <h2 class="admin-card__title">➕ انتشار اطلاعیه</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-megaphone"/></svg></span><span>انتشار اطلاعیه</span></h2>
           <form id="annForm" novalidate>
             <input type="hidden" id="annId">
             <div class="field">
@@ -3499,7 +3703,7 @@ h1, h2, h3, h4 { line-height: 1.5; }
           </form>
         </div>
         <div class="admin-card">
-          <h2 class="admin-card__title">📋 اطلاعیه‌های منتشرشده</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-message"/></svg></span><span>اطلاعیه‌های منتشرشده</span></h2>
           <div class="admin-list" id="annsList"></div>
         </div>
       </section>
@@ -3507,7 +3711,7 @@ h1, h2, h3, h4 { line-height: 1.5; }
       <!-- ===== Handouts tab ===== -->
       <section class="admin-panel hidden" id="tab-handouts" role="tabpanel">
         <div class="admin-card">
-          <h2 class="admin-card__title" id="handoutFormTitle">➕ افزودن جزوه/تمرین</h2>
+          <h2 class="admin-card__title" id="handoutFormTitle"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-file"/></svg></span><span>افزودن جزوه/تمرین</h2>
           <form id="handoutForm" novalidate class="form-grid">
             <input type="hidden" id="handoutId">
             <div class="field">
@@ -3539,7 +3743,7 @@ h1, h2, h3, h4 { line-height: 1.5; }
           </form>
         </div>
         <div class="admin-card">
-          <h2 class="admin-card__title">📚 جزوات و تمارین بارگذاری‌شده</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-book"/></svg></span><span>جزوات و تمارین بارگذاری‌شده</span></h2>
           <div class="admin-list" id="handoutsList"></div>
         </div>
       </section>
@@ -3547,7 +3751,7 @@ h1, h2, h3, h4 { line-height: 1.5; }
       <!-- ===== Subjects tab ===== -->
       <section class="admin-panel hidden" id="tab-subjects" role="tabpanel">
         <div class="admin-card">
-          <h2 class="admin-card__title">➕ افزودن درس جدید</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-layers"/></svg></span><span>افزودن درس جدید</span></h2>
           <form id="subjectForm" novalidate class="form-grid">
             <div class="field">
               <label class="field__label" for="subjectName">نام درس <span class="field__req">*</span></label>
@@ -3570,7 +3774,7 @@ h1, h2, h3, h4 { line-height: 1.5; }
           </form>
         </div>
         <div class="admin-card">
-          <h2 class="admin-card__title">🎨 درس‌های تعریف‌شده</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-bookmark"/></svg></span><span>درس‌های تعریف‌شده</span></h2>
           <div class="admin-list" id="subjectsList"></div>
         </div>
       </section>
@@ -3578,7 +3782,7 @@ h1, h2, h3, h4 { line-height: 1.5; }
       <!-- ===== API keys tab ===== -->
       <section class="admin-panel hidden" id="tab-apikeys" role="tabpanel">
         <div class="admin-card">
-          <h2 class="admin-card__title">🔑 کلیدهای API (برای ربات/برنامه‌های بیرونی)</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-key"/></svg></span><span>کلیدهای API (برای ربات/برنامه‌های بیرونی)</span></h2>
           <p class="admin-note">
             با کلید API می‌توانید برنامه‌ی کلاس، تکالیف و اطلاعیه‌ها را از هر برنامه‌ی دیگری بخوانید
             (مثلاً ربات تلگرام) یا از بیرون مهلت/اطلاعیه ثبت کنید. کلید مثل گذرواژه است —
@@ -3612,7 +3816,7 @@ h1, h2, h3, h4 { line-height: 1.5; }
       <!-- ===== Settings tab ===== -->
       <section class="admin-panel hidden" id="tab-settings" role="tabpanel">
         <div class="admin-card">
-          <h2 class="admin-card__title">⚙️ تنظیمات ظاهر سایت</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-settings"/></svg></span><span>تنظیمات ظاهر سایت</span></h2>
           <form id="settingsForm" novalidate>
             <div class="field">
               <label class="field__label" for="setClassName">نام کلاس</label>
@@ -3633,7 +3837,7 @@ h1, h2, h3, h4 { line-height: 1.5; }
         </div>
 
         <div class="admin-card">
-          <h2 class="admin-card__title">☁️ انبار فایل تلگرام (فضای بیشتر)</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-cloud"/></svg></span><span>انبار فایل تلگرام (فضای بیشتر)</span></h2>
           <p class="admin-note">
             پیوست‌ها به‌جای دیتابیس کوچک، به چتِ خصوصی خودتان در تلگرام فرستاده می‌شوند و فقط
             شناسه‌شان اینجا ذخیره می‌شود؛ دانش‌آموز موقع دانلود، فایل را از تلگرام می‌گیرد.
@@ -3661,7 +3865,7 @@ h1, h2, h3, h4 { line-height: 1.5; }
         </div>
 
         <div class="admin-card">
-          <h2 class="admin-card__title">🔄 زنگ‌های گردشی</h2>
+          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-refresh"/></svg></span><span>زنگ‌های گردشی</span></h2>
           <p class="admin-note">
             این زنگ‌ها هفته‌به‌هفته بین دو درس می‌چرخند. اگر برنامه‌ی مدرسه با چیزی که سایت نشان می‌دهد فرق دارد
             (مثلاً تعطیلی، جابه‌جایی معلم یا هفته‌ی گم‌شده)، با یک کلیک هفته‌ی فعلی را درست کنید —
@@ -4592,6 +4796,18 @@ function el(tag, attrs = {}, ...children) {
   return node;
 }
 
+// آیکونِ خطیِ مشترک (sprite) — همان الگوی صفحه‌ی دانش‌آموز
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function icon(name, cls = '') {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', cls ? `i ${cls}` : 'i');
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS(SVG_NS, 'use');
+  use.setAttribute('href', `#i-${name}`);
+  svg.append(use);
+  return svg;
+}
+
 function toast(msg, type = 'info') {
   const t = el('div', { class: `toast toast--${type}`, text: msg });
   $('#toastRegion').append(t);
@@ -4700,7 +4916,10 @@ async function handleLogout() {
 function showAdmin() {
   $('#loginView').classList.add('hidden');
   $('#adminView').classList.remove('hidden');
-  $('#adminName').textContent = state.me?.username || 'مدیر';
+  const name = state.me?.username || 'مدیر';
+  $('#adminName').textContent = name;
+  const sub = $('#adminHeroSub');
+  if (sub) sub.textContent = `خوش آمدید ${name}! تغییرات بلافاصله برای کل کلاس نمایش داده می‌شود.`;
   refreshAll();
 }
 
@@ -4819,7 +5038,7 @@ function renderBells() {
       };
       sIn.addEventListener('change', () => { if (sIn.value) { b.start_time = sIn.value; touch(); } });
       eIn.addEventListener('change', () => { if (eIn.value) { b.end_time = eIn.value; touch(); } });
-      const del = el('button', { class: 'btn btn--danger btn--sm', type: 'button', title: 'حذف این زنگ', 'aria-label': `حذف زنگ ${i + 1} ${WEEK_DAY_NAMES[d]}` }, '🗑️');
+      const del = el('button', { class: 'btn btn--danger btn--sm', type: 'button', title: 'حذف این زنگ', 'aria-label': `حذف زنگ ${i + 1} ${WEEK_DAY_NAMES[d]}` }, icon('x'));
       del.addEventListener('click', () => {
         bellsDraft = bellsDraft.filter((x) => x !== b);
         bellsDirty = true;
@@ -4915,8 +5134,24 @@ function updateSetupBanner() {
 }
 
 // ---------- data refresh ----------
-async function refreshAll() {
-  const [sched, tasks, anns, subjects, settings, tg, houts] = await Promise.allSettled([
+// کاشی‌های آمارِ هروی ادمین — وضعیت کلی برنامه از همان state موجود
+function renderAdminStats() {
+  const set = (id, v) => { const n = document.getElementById(id); if (n) n.textContent = faDigits(String(v)); };
+  const nLessons = state.scheduleDays.reduce((n, day) => n + (day?.length ?? 0), 0);
+  set('statLessons', nLessons);
+  // تکالیفِ همین هفته‌ی فوکوس (نه همه‌ی تاریخ‌ها) — همان منطقِ لیستِ تکالیف
+  let nHw = 0;
+  for (let d = 0; d < 7; d++) {
+    const lessons = state.scheduleDays[d] || [];
+    const hwDate = dateOfDayInFocus(d);
+    for (const lesson of lessons) if (lesson.hwByDate?.[hwDate]) nHw += 1;
+  }
+  set('statHomework', nHw);
+  set('statTasks', state.tasks.active.length);
+  set('statAnns', state.announcements.length);
+}
+
+async function refreshAll() {  const [sched, tasks, anns, subjects, settings, tg, houts] = await Promise.allSettled([
     api('/api/schedule'), api('/api/tasks'), api('/api/announcements'), api('/api/subjects'), api('/api/settings'), api('/api/admin/telegram'), api('/api/admin/handouts'),
   ]);
   // وضعیت انبار تلگرام از ابتدای بوت لازم است: سقف فایل و برچسب‌ها به آن وابسته‌اند
@@ -4934,6 +5169,7 @@ async function refreshAll() {
   if (settings.status === 'fulfilled') state.settings = settings.value.settings;
   // کلیدهای API سبک‌اند — در refresh اصلی نمی‌آیند؛ موقع بازکردن تب بار می‌شوند
   if (!state.apiKeys) refreshApiKeys().catch(() => {});
+  renderAdminStats();
   // بنر بعد از آماده‌شدن همه‌ی state (subjects/bells/lessons) ارزیابی می‌شود —
   // قبلاً subjects هنوز خالی بود و بنر هرگز پنهان نمی‌شد.
   updateSetupBanner();
@@ -5079,7 +5315,7 @@ function gridCellEl(day, period) {
     type: 'button',
     title: cellData?.hwSet ? 'ویرایش تکلیف' : 'ثبت تکلیف',
     'aria-label': `تکلیف ${WEEK_DAY_NAMES[day]} زنگ ${faDigits(period)}`,
-  }, '📝');
+  }, icon('clipboard'));
   hwBtn.addEventListener('click', () => {
     const cur = grid.cells[gridKey(day, period)];
     if (!cur?.subjectId) {
@@ -5190,14 +5426,14 @@ function renderLessonsTab() {
       const hwDate = dateOfDayInFocus(d);
       const hw = lesson.hwByDate?.[hwDate] ?? null;
       const title = lesson.alt_subject_name
-        ? `${subjectEmoji(lesson.subject_name)} ${lesson.subject_name} 🔄 ${subjectEmoji(lesson.alt_subject_name)} ${lesson.alt_subject_name} — ${WEEK_DAY_NAMES[lesson.day]}، زنگ ${faDigits(lesson.period)}`
-        : `${subjectEmoji(lesson.subject_name)} ${lesson.subject_name} — ${WEEK_DAY_NAMES[lesson.day]}، زنگ ${faDigits(lesson.period)}`;
+        ? `${lesson.subject_name} + ${lesson.alt_subject_name} — ${WEEK_DAY_NAMES[lesson.day]}، زنگ ${faDigits(lesson.period)}`
+        : `${lesson.subject_name} — ${WEEK_DAY_NAMES[lesson.day]}، زنگ ${faDigits(lesson.period)}`;
       const row = el('div', { class: 'admin-row' },
         el('div', { class: 'admin-row__main' },
-          el('div', { class: 'admin-row__title', text: title }),
-          el('div', { class: 'admin-row__sub', text: `${faDigits(lesson.start_time)}–${faDigits(lesson.end_time)} · ${hw ? `تکلیف: ${hw.title}` : 'بدون تکلیف'}` })),
-        el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => openHwEditor(lesson, hwDate), text: '📝 تکلیف' }),
-        el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteLesson(lesson), text: '🗑️' }),
+          el('div', { class: 'admin-row__title' }, icon('calendar'), el('span', { text: title })),
+          el('div', { class: 'admin-row__sub' }, icon('clock'), el('span', { text: `${faDigits(lesson.start_time)}–${faDigits(lesson.end_time)} · ${hw ? `تکلیف: ${hw.title}` : 'بدون تکلیف'}` }))),
+        el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => openHwEditor(lesson, hwDate) }, icon('clipboard'), ' تکلیف'),
+        el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteLesson(lesson), 'aria-label': 'حذف درس', title: 'حذف درس' }, icon('x')),
       );
       list.append(row);
     }
@@ -5345,14 +5581,14 @@ function renderExistingFiles(files) {
   for (const f of files) {
     const isLink = !!f.url;
     list.append(el('div', { class: 'admin-row' },
-      el('span', { text: isLink ? '🔗' : '📎' }),
+      icon(isLink ? 'link' : 'paperclip'),
       el('div', { class: 'admin-row__main' },
         isLink
           ? el('div', { class: 'admin-row__title' }, el('a', { href: f.url, target: '_blank', rel: 'noopener', text: f.filename, dir: 'ltr' }))
           : el('div', { class: 'admin-row__title', text: f.filename }),
         el('div', { class: 'admin-row__sub', text: isLink ? 'لینک بیرونی' : f.telegram_file_id ? `☁️ تلگرام · ${formatSizeFa(f.size)}` : `${formatSizeFa(f.size)} · دیتابیس` })),
       el('button', {
-        class: 'btn btn--danger btn--sm', type: 'button', text: '🗑️',
+        class: 'btn btn--danger btn--sm', type: 'button', 'aria-label': 'حذف', title: 'حذف',
         onclick: async () => {
           const ok = await confirmDialog(`حذف پیوست «${f.filename}»؟`);
           if (!ok) return;
@@ -5506,11 +5742,11 @@ function renderTasksTab() {
     const cd = countdown(t.due_at);
     const row = el('div', { class: 'admin-row', style: t.archived ? 'opacity:.6;' : '' },
       el('div', { class: 'admin-row__main' },
-        el('div', { class: 'admin-row__title', text: `${KIND_ICONS[t.kind]} ${t.title}${t.archived ? ' (بایگانی)' : ''}` }),
-        el('div', { class: 'admin-row__sub', text: `${t.subject_name ? t.subject_name + ' · ' : ''}${formatJalaliDateTime(t.due_at)} · ${cd.text}` })),
-      el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => editTask(t), text: '✏️' }),
-      el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => archiveTask(t), text: t.archived ? '📤' : '📥' }),
-      el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteTask(t), text: '🗑️' }),
+        el('div', { class: 'admin-row__title' }, icon('hourglass'), el('span', { text: `${t.title}${t.archived ? ' (بایگانی)' : ''}` })),
+        el('div', { class: 'admin-row__sub' }, icon('clock'), el('span', { text: `${t.subject_name ? t.subject_name + ' · ' : ''}${formatJalaliDateTime(t.due_at)} · ${cd.text}` }))),
+      el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => editTask(t), 'aria-label': 'ویرایش مهلت', title: 'ویرایش' }, icon('edit')),
+      el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => archiveTask(t), 'aria-label': t.archived ? 'از حالت بایگانی خارج کن' : 'بایگانی', title: t.archived ? 'بازگردانی' : 'بایگانی' }, icon(t.archived ? 'download' : 'archive')),
+      el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteTask(t), 'aria-label': 'حذف مهلت', title: 'حذف' }, icon('x')),
     );
     list.append(row);
   }
@@ -5537,7 +5773,7 @@ function renderApiKeysTab() {
         el('div', { class: 'admin-row__title', text: k.label + (k.active ? '' : ' (از کار افتاده)') }),
         el('div', { class: 'admin-row__sub', text: sub })),
       el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => toggleApiKey(k), text: k.active ? '⏸️' : '▶️', title: k.active ? 'از کار انداختن' : 'فعال‌کردن' }),
-      el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteApiKey(k), text: '🗑️', title: 'حذف کلید' }),
+      el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteApiKey(k), title: 'حذف کلید', 'aria-label': 'حذف کلید' }, icon('x')),
     ));
   }
 }
@@ -5662,10 +5898,10 @@ function renderAnnsTab() {
   for (const a of state.announcements) {
     const row = el('div', { class: 'admin-row' },
       el('div', { class: 'admin-row__main' },
-        el('div', { class: 'admin-row__title', text: `${a.pinned ? '📌 ' : ''}${a.title}` }),
-        el('div', { class: 'admin-row__sub', text: `${formatJalaliDateTime(a.published_at)}${a.attachment_count ? ` · 📎 ${faDigits(a.attachment_count)} پیوست` : ''}` })),
-      el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => editAnn(a), text: '✏️' }),
-      el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteAnn(a), text: '🗑️' }),
+        el('div', { class: 'admin-row__title' }, icon('megaphone'), a.pinned ? icon('bookmark') : null, el('span', { text: a.title })),
+        el('div', { class: 'admin-row__sub' }, icon('clock'), el('span', { text: `${formatJalaliDateTime(a.published_at)}${a.attachment_count ? ` · ${faDigits(a.attachment_count)} پیوست` : ''}` }))),
+      el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => editAnn(a), 'aria-label': 'ویرایش اطلاعیه', title: 'ویرایش' }, icon('edit')),
+      el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteAnn(a), 'aria-label': 'حذف اطلاعیه', title: 'حذف' }, icon('x')),
     );
     list.append(row);
   }
@@ -5681,12 +5917,11 @@ function renderHandoutsTab() {
   }
   for (const h of state.handouts) {
     list.append(el('div', { class: 'admin-row' },
-      el('span', { text: '📚' }),
       el('div', { class: 'admin-row__main' },
-        el('div', { class: 'admin-row__title', text: h.subject_name ? `${h.title} — ${h.subject_name}` : h.title }),
-        el('div', { class: 'admin-row__sub', text: `${formatJalaliDateTime(h.updated_at)}${h.attachment_count ? ` · 📎 ${faDigits(h.attachment_count)} فایل` : ''}` })),
-      el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => editHandout(h), text: '✏️' }),
-      el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteHandout(h), text: '🗑️' })));
+        el('div', { class: 'admin-row__title' }, icon('book'), el('span', { text: h.subject_name ? `${h.title} — ${h.subject_name}` : h.title })),
+        el('div', { class: 'admin-row__sub' }, icon('clock'), el('span', { text: `${formatJalaliDateTime(h.updated_at)}${h.attachment_count ? ` · ${faDigits(h.attachment_count)} فایل` : ''}` }))),
+      el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => editHandout(h), 'aria-label': 'ویرایش جزوه', title: 'ویرایش' }, icon('edit')),
+      el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteHandout(h), 'aria-label': 'حذف جزوه', title: 'حذف' }, icon('x'))));
   }
   fillHandoutSubjectOptions();
 }
@@ -5707,7 +5942,7 @@ function renderHandoutPending() {
   row.textContent = '';
   for (const [i, file] of state.pendingHandoutFiles.entries()) {
     row.append(el('span', { class: 'file-chip' },
-      el('span', { text: `📎 ${file.name}` }),
+      el('span', { class: 'file-chip__name' }, icon('paperclip'), el('span', { text: file.name })),
       el('button', {
         class: 'file-chip__x', type: 'button', text: '×', 'aria-label': `حذف ${file.name}`,
         onclick: () => { state.pendingHandoutFiles.splice(i, 1); renderHandoutPending(); },
@@ -5720,12 +5955,12 @@ function renderHandoutExisting(files) {
   list.textContent = '';
   for (const f of files) {
     list.append(el('div', { class: 'admin-row' },
-      el('span', { text: '📎' }),
+      icon('paperclip'),
       el('div', { class: 'admin-row__main' },
         el('a', { class: 'admin-row__title', href: `${window.__API_BASE__ ?? API_BASE}/api/attachments/${f.id}`, download: f.filename, text: f.filename, style: 'color:inherit;text-decoration:none;' }),
         el('div', { class: 'admin-row__sub', text: f.telegram_file_id ? `☁️ تلگرام · ${formatSizeFa(f.size)}` : `${formatSizeFa(f.size)} · دیتابیس` })),
       el('button', {
-        class: 'btn btn--danger btn--sm', type: 'button', text: '🗑️',
+        class: 'btn btn--danger btn--sm', type: 'button', 'aria-label': 'حذف', title: 'حذف',
         onclick: async () => {
           const ok = await confirmDialog(`حذف فایل «${f.filename}»؟`);
           if (!ok) return;
@@ -5757,7 +5992,7 @@ function editHandout(h) {
   $('#handoutTitle').value = h.title;
   $('#handoutDesc').value = h.description || '';
   $('#handoutSubject').value = h.subject_id ? String(h.subject_id) : '';
-  $('#handoutFormTitle').textContent = `✏️ ویرایش: ${h.title}`;
+  $('#handoutFormTitle').textContent = `ویرایش: ${h.title}`;
   state.pendingHandoutFiles.splice(0);
   renderHandoutPending();
   renderHandoutExisting(h.attachments ?? []);
@@ -6086,10 +6321,10 @@ function renderCalendar() {
       const cd = countdown(t.due_at);
       list.append(el('div', { class: 'admin-row' },
         el('div', { class: 'admin-row__main' },
-          el('div', { class: 'admin-row__title', text: `${KIND_ICONS[t.kind]} ${t.title}` }),
+          el('div', { class: 'admin-row__title' }, icon('hourglass'), el('span', { text: t.title })),
           el('div', { class: 'admin-row__sub', text: `${t.subject_name ? t.subject_name + ' · ' : ''}${formatJalaliDateTime(t.due_at)} · ${cd.text}` })),
-        el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => editTask(t), text: '✏️' }),
-        el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteTask(t), text: '🗑️' })));
+        el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => editTask(t), 'aria-label': 'ویرایش مهلت', title: 'ویرایش' }, icon('edit')),
+        el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteTask(t), 'aria-label': 'حذف مهلت', title: 'حذف' }, icon('x'))));
     }
   }
 }
@@ -6135,8 +6370,8 @@ function openCalDay(jy, jm, jd) {
         el('span', { class: 'cal-day-lesson__p', text: faDigits(l.period) }),
         el('span', { class: 'cal-day-lesson__name', text: name }),
         el('span', { class: 'cal-day-lesson__time', text: `${faDigits(l.start_time)}–${faDigits(l.end_time)}` }),
-        el('span', { class: 'cal-day-lesson__hw', text: hw ? `📝 ${hw.title}` : '' }),
-        el('button', { class: 'btn btn--ghost btn--sm', type: 'button', title: hw ? 'ویرایش تکلیف این روز' : 'ثبت تکلیف برای این روز', text: '📝', onclick: () => { closeOverlay($('#dayOverlay')); openHwEditor(l, dayISO); } })));
+        el('span', { class: 'cal-day-lesson__hw' }, hw ? [icon('clipboard'), el('span', { text: hw.title })] : []),
+        el('button', { class: 'btn btn--ghost btn--sm', type: 'button', title: hw ? 'ویرایش تکلیف این روز' : 'ثبت تکلیف برای این روز', 'aria-label': 'تکلیف این روز', onclick: () => { closeOverlay($('#dayOverlay')); openHwEditor(l, dayISO); } }, icon('clipboard'))));
     }
     lessonsBlock.append(lList);
   }
@@ -6153,10 +6388,10 @@ function openCalDay(jy, jm, jd) {
     for (const t of dayTasks) {
       tList.append(el('div', { class: 'admin-row' },
         el('div', { class: 'admin-row__main' },
-          el('div', { class: 'admin-row__title', text: `${KIND_ICONS[t.kind]} ${t.title}` }),
+          el('div', { class: 'admin-row__title' }, icon('hourglass'), el('span', { text: t.title })),
           el('div', { class: 'admin-row__sub', text: `${formatJalaliDateTime(t.due_at)} · ${countdown(t.due_at).text}` })),
-        el('button', { class: 'btn btn--ghost btn--sm', type: 'button', text: '✏️', onclick: () => { closeOverlay($('#dayOverlay')); editTask(t); } }),
-        el('button', { class: 'btn btn--danger btn--sm', type: 'button', text: '🗑️', onclick: () => { closeOverlay($('#dayOverlay')); deleteTask(t); } })));
+        el('button', { class: 'btn btn--ghost btn--sm', type: 'button', 'aria-label': 'ویرایش مهلت', title: 'ویرایش', onclick: () => { closeOverlay($('#dayOverlay')); editTask(t); } }, icon('edit')),
+        el('button', { class: 'btn btn--danger btn--sm', type: 'button', 'aria-label': 'حذف مهلت', title: 'حذف', onclick: () => { closeOverlay($('#dayOverlay')); deleteTask(t); } }, icon('x'))));
     }
     tasksBlock.append(tList);
   }

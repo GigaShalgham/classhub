@@ -219,6 +219,18 @@ function el(tag, attrs = {}, ...children) {
   return node;
 }
 
+// آیکونِ خطیِ مشترک (sprite) — همان الگوی صفحه‌ی دانش‌آموز
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function icon(name, cls = '') {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', cls ? `i ${cls}` : 'i');
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS(SVG_NS, 'use');
+  use.setAttribute('href', `#i-${name}`);
+  svg.append(use);
+  return svg;
+}
+
 function toast(msg, type = 'info') {
   const t = el('div', { class: `toast toast--${type}`, text: msg });
   $('#toastRegion').append(t);
@@ -327,7 +339,10 @@ async function handleLogout() {
 function showAdmin() {
   $('#loginView').classList.add('hidden');
   $('#adminView').classList.remove('hidden');
-  $('#adminName').textContent = state.me?.username || 'مدیر';
+  const name = state.me?.username || 'مدیر';
+  $('#adminName').textContent = name;
+  const sub = $('#adminHeroSub');
+  if (sub) sub.textContent = `خوش آمدید ${name}! تغییرات بلافاصله برای کل کلاس نمایش داده می‌شود.`;
   refreshAll();
 }
 
@@ -446,7 +461,7 @@ function renderBells() {
       };
       sIn.addEventListener('change', () => { if (sIn.value) { b.start_time = sIn.value; touch(); } });
       eIn.addEventListener('change', () => { if (eIn.value) { b.end_time = eIn.value; touch(); } });
-      const del = el('button', { class: 'btn btn--danger btn--sm', type: 'button', title: 'حذف این زنگ', 'aria-label': `حذف زنگ ${i + 1} ${WEEK_DAY_NAMES[d]}` }, '🗑️');
+      const del = el('button', { class: 'btn btn--danger btn--sm', type: 'button', title: 'حذف این زنگ', 'aria-label': `حذف زنگ ${i + 1} ${WEEK_DAY_NAMES[d]}` }, icon('x'));
       del.addEventListener('click', () => {
         bellsDraft = bellsDraft.filter((x) => x !== b);
         bellsDirty = true;
@@ -542,8 +557,24 @@ function updateSetupBanner() {
 }
 
 // ---------- data refresh ----------
-async function refreshAll() {
-  const [sched, tasks, anns, subjects, settings, tg, houts] = await Promise.allSettled([
+// کاشی‌های آمارِ هروی ادمین — وضعیت کلی برنامه از همان state موجود
+function renderAdminStats() {
+  const set = (id, v) => { const n = document.getElementById(id); if (n) n.textContent = faDigits(String(v)); };
+  const nLessons = state.scheduleDays.reduce((n, day) => n + (day?.length ?? 0), 0);
+  set('statLessons', nLessons);
+  // تکالیفِ همین هفته‌ی فوکوس (نه همه‌ی تاریخ‌ها) — همان منطقِ لیستِ تکالیف
+  let nHw = 0;
+  for (let d = 0; d < 7; d++) {
+    const lessons = state.scheduleDays[d] || [];
+    const hwDate = dateOfDayInFocus(d);
+    for (const lesson of lessons) if (lesson.hwByDate?.[hwDate]) nHw += 1;
+  }
+  set('statHomework', nHw);
+  set('statTasks', state.tasks.active.length);
+  set('statAnns', state.announcements.length);
+}
+
+async function refreshAll() {  const [sched, tasks, anns, subjects, settings, tg, houts] = await Promise.allSettled([
     api('/api/schedule'), api('/api/tasks'), api('/api/announcements'), api('/api/subjects'), api('/api/settings'), api('/api/admin/telegram'), api('/api/admin/handouts'),
   ]);
   // وضعیت انبار تلگرام از ابتدای بوت لازم است: سقف فایل و برچسب‌ها به آن وابسته‌اند
@@ -561,6 +592,7 @@ async function refreshAll() {
   if (settings.status === 'fulfilled') state.settings = settings.value.settings;
   // کلیدهای API سبک‌اند — در refresh اصلی نمی‌آیند؛ موقع بازکردن تب بار می‌شوند
   if (!state.apiKeys) refreshApiKeys().catch(() => {});
+  renderAdminStats();
   // بنر بعد از آماده‌شدن همه‌ی state (subjects/bells/lessons) ارزیابی می‌شود —
   // قبلاً subjects هنوز خالی بود و بنر هرگز پنهان نمی‌شد.
   updateSetupBanner();
@@ -706,7 +738,7 @@ function gridCellEl(day, period) {
     type: 'button',
     title: cellData?.hwSet ? 'ویرایش تکلیف' : 'ثبت تکلیف',
     'aria-label': `تکلیف ${WEEK_DAY_NAMES[day]} زنگ ${faDigits(period)}`,
-  }, '📝');
+  }, icon('clipboard'));
   hwBtn.addEventListener('click', () => {
     const cur = grid.cells[gridKey(day, period)];
     if (!cur?.subjectId) {
@@ -817,14 +849,14 @@ function renderLessonsTab() {
       const hwDate = dateOfDayInFocus(d);
       const hw = lesson.hwByDate?.[hwDate] ?? null;
       const title = lesson.alt_subject_name
-        ? `${subjectEmoji(lesson.subject_name)} ${lesson.subject_name} 🔄 ${subjectEmoji(lesson.alt_subject_name)} ${lesson.alt_subject_name} — ${WEEK_DAY_NAMES[lesson.day]}، زنگ ${faDigits(lesson.period)}`
-        : `${subjectEmoji(lesson.subject_name)} ${lesson.subject_name} — ${WEEK_DAY_NAMES[lesson.day]}، زنگ ${faDigits(lesson.period)}`;
+        ? `${lesson.subject_name} + ${lesson.alt_subject_name} — ${WEEK_DAY_NAMES[lesson.day]}، زنگ ${faDigits(lesson.period)}`
+        : `${lesson.subject_name} — ${WEEK_DAY_NAMES[lesson.day]}، زنگ ${faDigits(lesson.period)}`;
       const row = el('div', { class: 'admin-row' },
         el('div', { class: 'admin-row__main' },
-          el('div', { class: 'admin-row__title', text: title }),
-          el('div', { class: 'admin-row__sub', text: `${faDigits(lesson.start_time)}–${faDigits(lesson.end_time)} · ${hw ? `تکلیف: ${hw.title}` : 'بدون تکلیف'}` })),
-        el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => openHwEditor(lesson, hwDate), text: '📝 تکلیف' }),
-        el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteLesson(lesson), text: '🗑️' }),
+          el('div', { class: 'admin-row__title' }, icon('calendar'), el('span', { text: title })),
+          el('div', { class: 'admin-row__sub' }, icon('clock'), el('span', { text: `${faDigits(lesson.start_time)}–${faDigits(lesson.end_time)} · ${hw ? `تکلیف: ${hw.title}` : 'بدون تکلیف'}` }))),
+        el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => openHwEditor(lesson, hwDate) }, icon('clipboard'), ' تکلیف'),
+        el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteLesson(lesson), 'aria-label': 'حذف درس', title: 'حذف درس' }, icon('x')),
       );
       list.append(row);
     }
@@ -972,14 +1004,14 @@ function renderExistingFiles(files) {
   for (const f of files) {
     const isLink = !!f.url;
     list.append(el('div', { class: 'admin-row' },
-      el('span', { text: isLink ? '🔗' : '📎' }),
+      icon(isLink ? 'link' : 'paperclip'),
       el('div', { class: 'admin-row__main' },
         isLink
           ? el('div', { class: 'admin-row__title' }, el('a', { href: f.url, target: '_blank', rel: 'noopener', text: f.filename, dir: 'ltr' }))
           : el('div', { class: 'admin-row__title', text: f.filename }),
         el('div', { class: 'admin-row__sub', text: isLink ? 'لینک بیرونی' : f.telegram_file_id ? `☁️ تلگرام · ${formatSizeFa(f.size)}` : `${formatSizeFa(f.size)} · دیتابیس` })),
       el('button', {
-        class: 'btn btn--danger btn--sm', type: 'button', text: '🗑️',
+        class: 'btn btn--danger btn--sm', type: 'button', 'aria-label': 'حذف', title: 'حذف',
         onclick: async () => {
           const ok = await confirmDialog(`حذف پیوست «${f.filename}»؟`);
           if (!ok) return;
@@ -1133,11 +1165,11 @@ function renderTasksTab() {
     const cd = countdown(t.due_at);
     const row = el('div', { class: 'admin-row', style: t.archived ? 'opacity:.6;' : '' },
       el('div', { class: 'admin-row__main' },
-        el('div', { class: 'admin-row__title', text: `${KIND_ICONS[t.kind]} ${t.title}${t.archived ? ' (بایگانی)' : ''}` }),
-        el('div', { class: 'admin-row__sub', text: `${t.subject_name ? t.subject_name + ' · ' : ''}${formatJalaliDateTime(t.due_at)} · ${cd.text}` })),
-      el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => editTask(t), text: '✏️' }),
-      el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => archiveTask(t), text: t.archived ? '📤' : '📥' }),
-      el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteTask(t), text: '🗑️' }),
+        el('div', { class: 'admin-row__title' }, icon('hourglass'), el('span', { text: `${t.title}${t.archived ? ' (بایگانی)' : ''}` })),
+        el('div', { class: 'admin-row__sub' }, icon('clock'), el('span', { text: `${t.subject_name ? t.subject_name + ' · ' : ''}${formatJalaliDateTime(t.due_at)} · ${cd.text}` }))),
+      el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => editTask(t), 'aria-label': 'ویرایش مهلت', title: 'ویرایش' }, icon('edit')),
+      el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => archiveTask(t), 'aria-label': t.archived ? 'از حالت بایگانی خارج کن' : 'بایگانی', title: t.archived ? 'بازگردانی' : 'بایگانی' }, icon(t.archived ? 'download' : 'archive')),
+      el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteTask(t), 'aria-label': 'حذف مهلت', title: 'حذف' }, icon('x')),
     );
     list.append(row);
   }
@@ -1164,7 +1196,7 @@ function renderApiKeysTab() {
         el('div', { class: 'admin-row__title', text: k.label + (k.active ? '' : ' (از کار افتاده)') }),
         el('div', { class: 'admin-row__sub', text: sub })),
       el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => toggleApiKey(k), text: k.active ? '⏸️' : '▶️', title: k.active ? 'از کار انداختن' : 'فعال‌کردن' }),
-      el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteApiKey(k), text: '🗑️', title: 'حذف کلید' }),
+      el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteApiKey(k), title: 'حذف کلید', 'aria-label': 'حذف کلید' }, icon('x')),
     ));
   }
 }
@@ -1289,10 +1321,10 @@ function renderAnnsTab() {
   for (const a of state.announcements) {
     const row = el('div', { class: 'admin-row' },
       el('div', { class: 'admin-row__main' },
-        el('div', { class: 'admin-row__title', text: `${a.pinned ? '📌 ' : ''}${a.title}` }),
-        el('div', { class: 'admin-row__sub', text: `${formatJalaliDateTime(a.published_at)}${a.attachment_count ? ` · 📎 ${faDigits(a.attachment_count)} پیوست` : ''}` })),
-      el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => editAnn(a), text: '✏️' }),
-      el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteAnn(a), text: '🗑️' }),
+        el('div', { class: 'admin-row__title' }, icon('megaphone'), a.pinned ? icon('bookmark') : null, el('span', { text: a.title })),
+        el('div', { class: 'admin-row__sub' }, icon('clock'), el('span', { text: `${formatJalaliDateTime(a.published_at)}${a.attachment_count ? ` · ${faDigits(a.attachment_count)} پیوست` : ''}` }))),
+      el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => editAnn(a), 'aria-label': 'ویرایش اطلاعیه', title: 'ویرایش' }, icon('edit')),
+      el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteAnn(a), 'aria-label': 'حذف اطلاعیه', title: 'حذف' }, icon('x')),
     );
     list.append(row);
   }
@@ -1308,12 +1340,11 @@ function renderHandoutsTab() {
   }
   for (const h of state.handouts) {
     list.append(el('div', { class: 'admin-row' },
-      el('span', { text: '📚' }),
       el('div', { class: 'admin-row__main' },
-        el('div', { class: 'admin-row__title', text: h.subject_name ? `${h.title} — ${h.subject_name}` : h.title }),
-        el('div', { class: 'admin-row__sub', text: `${formatJalaliDateTime(h.updated_at)}${h.attachment_count ? ` · 📎 ${faDigits(h.attachment_count)} فایل` : ''}` })),
-      el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => editHandout(h), text: '✏️' }),
-      el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteHandout(h), text: '🗑️' })));
+        el('div', { class: 'admin-row__title' }, icon('book'), el('span', { text: h.subject_name ? `${h.title} — ${h.subject_name}` : h.title })),
+        el('div', { class: 'admin-row__sub' }, icon('clock'), el('span', { text: `${formatJalaliDateTime(h.updated_at)}${h.attachment_count ? ` · ${faDigits(h.attachment_count)} فایل` : ''}` }))),
+      el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => editHandout(h), 'aria-label': 'ویرایش جزوه', title: 'ویرایش' }, icon('edit')),
+      el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteHandout(h), 'aria-label': 'حذف جزوه', title: 'حذف' }, icon('x'))));
   }
   fillHandoutSubjectOptions();
 }
@@ -1334,7 +1365,7 @@ function renderHandoutPending() {
   row.textContent = '';
   for (const [i, file] of state.pendingHandoutFiles.entries()) {
     row.append(el('span', { class: 'file-chip' },
-      el('span', { text: `📎 ${file.name}` }),
+      el('span', { class: 'file-chip__name' }, icon('paperclip'), el('span', { text: file.name })),
       el('button', {
         class: 'file-chip__x', type: 'button', text: '×', 'aria-label': `حذف ${file.name}`,
         onclick: () => { state.pendingHandoutFiles.splice(i, 1); renderHandoutPending(); },
@@ -1347,12 +1378,12 @@ function renderHandoutExisting(files) {
   list.textContent = '';
   for (const f of files) {
     list.append(el('div', { class: 'admin-row' },
-      el('span', { text: '📎' }),
+      icon('paperclip'),
       el('div', { class: 'admin-row__main' },
         el('a', { class: 'admin-row__title', href: `${window.__API_BASE__ ?? API_BASE}/api/attachments/${f.id}`, download: f.filename, text: f.filename, style: 'color:inherit;text-decoration:none;' }),
         el('div', { class: 'admin-row__sub', text: f.telegram_file_id ? `☁️ تلگرام · ${formatSizeFa(f.size)}` : `${formatSizeFa(f.size)} · دیتابیس` })),
       el('button', {
-        class: 'btn btn--danger btn--sm', type: 'button', text: '🗑️',
+        class: 'btn btn--danger btn--sm', type: 'button', 'aria-label': 'حذف', title: 'حذف',
         onclick: async () => {
           const ok = await confirmDialog(`حذف فایل «${f.filename}»؟`);
           if (!ok) return;
@@ -1384,7 +1415,7 @@ function editHandout(h) {
   $('#handoutTitle').value = h.title;
   $('#handoutDesc').value = h.description || '';
   $('#handoutSubject').value = h.subject_id ? String(h.subject_id) : '';
-  $('#handoutFormTitle').textContent = `✏️ ویرایش: ${h.title}`;
+  $('#handoutFormTitle').textContent = `ویرایش: ${h.title}`;
   state.pendingHandoutFiles.splice(0);
   renderHandoutPending();
   renderHandoutExisting(h.attachments ?? []);
@@ -1713,10 +1744,10 @@ function renderCalendar() {
       const cd = countdown(t.due_at);
       list.append(el('div', { class: 'admin-row' },
         el('div', { class: 'admin-row__main' },
-          el('div', { class: 'admin-row__title', text: `${KIND_ICONS[t.kind]} ${t.title}` }),
+          el('div', { class: 'admin-row__title' }, icon('hourglass'), el('span', { text: t.title })),
           el('div', { class: 'admin-row__sub', text: `${t.subject_name ? t.subject_name + ' · ' : ''}${formatJalaliDateTime(t.due_at)} · ${cd.text}` })),
-        el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => editTask(t), text: '✏️' }),
-        el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteTask(t), text: '🗑️' })));
+        el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => editTask(t), 'aria-label': 'ویرایش مهلت', title: 'ویرایش' }, icon('edit')),
+        el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteTask(t), 'aria-label': 'حذف مهلت', title: 'حذف' }, icon('x'))));
     }
   }
 }
@@ -1762,8 +1793,8 @@ function openCalDay(jy, jm, jd) {
         el('span', { class: 'cal-day-lesson__p', text: faDigits(l.period) }),
         el('span', { class: 'cal-day-lesson__name', text: name }),
         el('span', { class: 'cal-day-lesson__time', text: `${faDigits(l.start_time)}–${faDigits(l.end_time)}` }),
-        el('span', { class: 'cal-day-lesson__hw', text: hw ? `📝 ${hw.title}` : '' }),
-        el('button', { class: 'btn btn--ghost btn--sm', type: 'button', title: hw ? 'ویرایش تکلیف این روز' : 'ثبت تکلیف برای این روز', text: '📝', onclick: () => { closeOverlay($('#dayOverlay')); openHwEditor(l, dayISO); } })));
+        el('span', { class: 'cal-day-lesson__hw' }, hw ? [icon('clipboard'), el('span', { text: hw.title })] : []),
+        el('button', { class: 'btn btn--ghost btn--sm', type: 'button', title: hw ? 'ویرایش تکلیف این روز' : 'ثبت تکلیف برای این روز', 'aria-label': 'تکلیف این روز', onclick: () => { closeOverlay($('#dayOverlay')); openHwEditor(l, dayISO); } }, icon('clipboard'))));
     }
     lessonsBlock.append(lList);
   }
@@ -1780,10 +1811,10 @@ function openCalDay(jy, jm, jd) {
     for (const t of dayTasks) {
       tList.append(el('div', { class: 'admin-row' },
         el('div', { class: 'admin-row__main' },
-          el('div', { class: 'admin-row__title', text: `${KIND_ICONS[t.kind]} ${t.title}` }),
+          el('div', { class: 'admin-row__title' }, icon('hourglass'), el('span', { text: t.title })),
           el('div', { class: 'admin-row__sub', text: `${formatJalaliDateTime(t.due_at)} · ${countdown(t.due_at).text}` })),
-        el('button', { class: 'btn btn--ghost btn--sm', type: 'button', text: '✏️', onclick: () => { closeOverlay($('#dayOverlay')); editTask(t); } }),
-        el('button', { class: 'btn btn--danger btn--sm', type: 'button', text: '🗑️', onclick: () => { closeOverlay($('#dayOverlay')); deleteTask(t); } })));
+        el('button', { class: 'btn btn--ghost btn--sm', type: 'button', 'aria-label': 'ویرایش مهلت', title: 'ویرایش', onclick: () => { closeOverlay($('#dayOverlay')); editTask(t); } }, icon('edit')),
+        el('button', { class: 'btn btn--danger btn--sm', type: 'button', 'aria-label': 'حذف مهلت', title: 'حذف', onclick: () => { closeOverlay($('#dayOverlay')); deleteTask(t); } }, icon('x'))));
     }
     tasksBlock.append(tList);
   }
