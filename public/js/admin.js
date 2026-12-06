@@ -340,7 +340,6 @@ function showAdmin() {
   $('#loginView').classList.add('hidden');
   $('#adminView').classList.remove('hidden');
   const name = state.me?.username || 'مدیر';
-  $('#adminName').textContent = name;
   const sub = $('#adminHeroSub');
   if (sub) sub.textContent = `خوش آمدید ${name}! تغییرات بلافاصله برای کل کلاس نمایش داده می‌شود.`;
   refreshAll();
@@ -1023,7 +1022,7 @@ function renderExistingFiles(files) {
             renderExistingFiles(files.filter((x) => !x.deleted));
           } catch (err) { toast(err.message, 'error'); }
         },
-      })));
+      }, icon('x'))));
   }
 }
 
@@ -1395,7 +1394,7 @@ function renderHandoutExisting(files) {
             if (h) { h.attachments = h.attachments.filter((x) => x.id !== f.id); h.attachment_count = h.attachments.length; renderHandoutsTab(); }
           } catch (err) { toast(err.message, 'error'); }
         },
-      })));
+      }, icon('x'))));
   }
 }
 
