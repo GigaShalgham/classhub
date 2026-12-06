@@ -132,12 +132,12 @@
             <button class="btn btn--ghost btn--sm hidden" id="weekToday" type="button">برو به هفته‌ی جاری</button>
             <button class="btn btn--ghost btn--sm" id="weekNext" type="button" title="هفته‌ی بعد">هفته بعد ›</button>
           </div>
-          <p class="field__hint hidden" id="weekHint" style="margin-top:-10px;">🔔 زنگ‌های این هفته تمام شده؛ تکلیفِ جدید را برای «هفته‌ی بعد» ثبت کنید. <button class="btn btn--ghost btn--sm" id="weekHintGo" type="button">برو به هفته‌ی بعد</button></p>
+          <p class="field__hint hidden" id="weekHint" style="margin-top:-10px;">زنگ‌های این هفته تمام شده؛ تکلیفِ جدید را برای «هفته‌ی بعد» ثبت کنید. <button class="btn btn--ghost btn--sm" id="weekHintGo" type="button">برو به هفته‌ی بعد</button></p>
           <p class="field__hint" style="margin-top:-10px;">
-            درس هر خانه را از فهرست انتخاب کنید — ساعت‌ها خودکار از تب «🔔 زنگ‌ها» گرفته می‌شوند. برای خالی‌کردن یک خانه «—» را انتخاب کنید. اگر زنگی هفته‌به‌هفته بین دو درس می‌چرخد (مثل هندسه/دفاعی)، درس دوم را از فهرست «🔄 گردشی» همان خانه انتخاب کنید.
+            درس هر خانه را از فهرست انتخاب کنید — ساعت‌ها خودکار از تب «زنگ‌ها» گرفته می‌شوند. برای خالی‌کردن یک خانه «—» را انتخاب کنید. اگر زنگی هفته‌به‌هفته بین دو درس می‌چرخد (مثل هندسه/دفاعی)، درس دوم را از فهرست «گردشی» همان خانه انتخاب کنید.
           </p>
           <p class="field__hint" style="margin-top:-6px;">
-            📝 دکمه‌ی سبز یعنی برای آن روز تکلیف ثبت شده. تاریخِ واقعیِ هر روز کنار نامش آمده: خانه‌ها مربوط به <b>همان هفته‌ای</b> هستند که بالا انتخاب شده — پنل وقتی زنگ‌های هفته تمام شده باشد خودش روی هفته‌ی پیشِ رو باز می‌شود، ولی برچسب‌ها همیشه تقویمی‌اند («هفته‌ی جاری» = هفته‌ی امروز).
+            دکمه‌ی سبز یعنی برای آن روز تکلیف ثبت شده. تاریخِ واقعیِ هر روز کنار نامش آمده: خانه‌ها مربوط به <b>همان هفته‌ای</b> هستند که بالا انتخاب شده — پنل وقتی زنگ‌های هفته تمام شده باشد خودش روی هفته‌ی پیشِ رو باز می‌شود، ولی برچسب‌ها همیشه تقویمی‌اند («هفته‌ی جاری» = هفته‌ی امروز).
           </p>
           <div class="setup-banner hidden" id="setupBanner" role="region" aria-label="راه‌اندازی اولیه"></div>
           <div class="tt-wrap admin-tt-wrap">
@@ -149,7 +149,7 @@
             </div>
           </div>
           <div class="btn-row" style="margin-top:14px;">
-            <button class="btn btn--primary" type="button" id="gridSave">💾 ذخیره کل برنامه</button>
+            <button class="btn btn--primary" type="button" id="gridSave"><svg class="i"><use href="#i-check"/></svg> ذخیره کل برنامه</button>
             <span class="field__hint" id="gridStatus"></span>
           </div>
         </div>
@@ -170,9 +170,9 @@
           </p>
           <div class="bells-days" id="bellsDays"></div>
           <div class="btn-row" style="margin-top:14px;flex-wrap:wrap;">
-            <button class="btn btn--primary" type="button" id="bellsSave">💾 ذخیره‌ی زنگ‌ها</button>
-            <button class="btn" type="button" id="bellsTemplate" title="۴ زنگ ۷۵ دقیقه‌ای از ۰۷:۴۵ تا ۱۳:۴۵ برای شنبه تا چهارشنبه">✨ الگوی ۴ زنگ (شنبه تا چهارشنبه)</button>
-            <button class="btn btn--ghost" type="button" id="bellsReset">↩️ بازخوانی از سرور</button>
+            <button class="btn btn--primary" type="button" id="bellsSave"><svg class="i"><use href="#i-check"/></svg> ذخیره‌ی زنگ‌ها</button>
+            <button class="btn" type="button" id="bellsTemplate" title="۴ زنگ ۷۵ دقیقه‌ای از ۰۷:۴۵ تا ۱۳:۴۵ برای شنبه تا چهارشنبه"><svg class="i"><use href="#i-zap"/></svg> الگوی ۴ زنگ (شنبه تا چهارشنبه)</button>
+            <button class="btn btn--ghost" type="button" id="bellsReset"><svg class="i"><use href="#i-refresh"/></svg> بازخوانی از سرور</button>
           </div>
           <span class="field__hint" id="bellsStatus"></span>
         </div>
@@ -290,7 +290,7 @@
               <input type="file" id="handoutFile" class="hidden" multiple
                 accept=".png,.jpg,.jpeg,.webp,.gif,.pdf,.txt,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,.rar,.7z,.mp4,.mkv,.webm,.mov,.mp3,.wav,.m4a,.ogg,.epub">
               <div class="btn-row" style="margin-top:8px;">
-                <button class="btn btn--ghost btn--sm" type="button" id="handoutAddFile">📎 افزودن فایل</button>
+                <button class="btn btn--ghost btn--sm" type="button" id="handoutAddFile"><svg class="i"><use href="#i-paperclip"/></svg> افزودن فایل</button>
               </div>
               <div class="admin-list" id="handoutExistingFiles" style="margin-top:10px;"></div>
             </div>
@@ -360,7 +360,7 @@
               </select>
             </div>
             <div class="btn-row">
-              <button class="btn btn--primary" type="submit">➕ ساخت کلید جدید</button>
+              <button class="btn btn--primary" type="submit"><svg class="i"><use href="#i-key"/></svg> ساخت کلید جدید</button>
             </div>
           </form>
           <div id="apiKeyNew" class="hidden" style="margin-top:12px;"></div>
@@ -431,7 +431,7 @@
           </p>
           <div id="rotationList"></div>
           <div class="btn-row">
-            <button class="btn btn--primary" type="button" id="rotationFlip">🔄 هفته‌ی فعلی را جابه‌جا کن</button>
+            <button class="btn btn--primary" type="button" id="rotationFlip"><svg class="i"><use href="#i-refresh"/></svg> هفته‌ی فعلی را جابه‌جا کن</button>
           </div>
         </div>
       </section>
@@ -475,7 +475,7 @@
             <input type="file" id="hwFile" class="hidden" multiple
               accept=".png,.jpg,.jpeg,.webp,.gif,.pdf,.txt,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,.rar,.7z,.mp4,.mkv,.webm,.mov,.mp3,.wav,.m4a,.ogg,.epub">
             <div class="btn-row" style="margin-top:8px;">
-              <button class="btn btn--ghost btn--sm" type="button" id="hwAddFile">📎 افزودن فایل</button>
+              <button class="btn btn--ghost btn--sm" type="button" id="hwAddFile"><svg class="i"><use href="#i-paperclip"/></svg> افزودن فایل</button>
             </div>
             <div class="admin-list" id="hwExistingFiles" style="margin-top:10px;"></div>
           </div>
@@ -519,7 +519,7 @@
   <!-- ===== نوار پیشرفت بارگذاری فایل ===== -->
   <div class="overlay overlay--dialog" id="uploadOverlay" role="dialog" aria-modal="true" aria-labelledby="uploadTitle" hidden>
     <div class="sheet upload-box">
-      <div class="upload-box__icon" aria-hidden="true">⬆️</div>
+      <div class="upload-box__icon" aria-hidden="true"><svg class="i"><use href="#i-download"/></svg></div>
       <h2 class="sheet__title" id="uploadTitle" style="font-size:16px;">در حال بارگذاری فایل…</h2>
       <div class="upload-box__file" id="uploadFileName">—</div>
       <div class="upload-box__count" id="uploadCount"></div>

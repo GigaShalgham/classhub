@@ -1775,7 +1775,7 @@ function openCalDay(jy, jm, jd) {
   const lessons = (state.scheduleDays[dayIdx] || []).filter((l) => l.period <= (nP || 12));
   const dayISO = state.calDateISO;
   const lessonsBlock = el('div', { class: 'detail-block' },
-    el('p', { class: 'detail-block__title', text: `🗓️ زنگ‌های این روز (${faDigits(lessons.length)})` }));
+    el('p', { class: 'detail-block__title', text: `زنگ‌های این روز (${faDigits(lessons.length)})` }));
   if (!lessons.length) {
     lessonsBlock.append(el('p', { class: 'detail-block__text detail-block__text--muted', text: 'این روز کلاسی نیست — تعطیل.' }));
   } else {
@@ -1803,7 +1803,7 @@ function openCalDay(jy, jm, jd) {
   // مهلت‌های روز
   const dayTasks = tasksOnJalaliDay(jy, jm, jd);
   const tasksBlock = el('div', { class: 'detail-block' },
-    el('p', { class: 'detail-block__title', text: `⏳ مهلت‌های این روز (${faDigits(dayTasks.length)})` }));
+    el('p', { class: 'detail-block__title', text: `مهلت‌های این روز (${faDigits(dayTasks.length)})` }));
   if (!dayTasks.length) {
     tasksBlock.append(el('p', { class: 'detail-block__text detail-block__text--muted', text: 'برای این روز چیزی ثبت نشده است.' }));
   } else {
