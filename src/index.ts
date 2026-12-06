@@ -17,6 +17,8 @@ export interface Env {
   SESSION_TTL_HOURS: string;
   ADMIN_USERNAME?: string;
   ADMIN_PASSWORD?: string;
+  /** فایل‌های ثابت (wrangler: assets.binding) — برای خواندنِ قالب در رندرِ سمت سرور */
+  ASSETS: Fetcher;
 }
 
 const app = new Hono<{ Bindings: Env }>();

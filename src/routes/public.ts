@@ -119,10 +119,11 @@ publicRoutes.get('/schedule', async (c) => {
 // Single round-trip bootstrap for the student page (weak-network optimization):
 // merges /schedule + /tasks + /announcements + /settings into one payload.
 // Read-only, additive; the individual endpoints stay untouched.
-publicRoutes.get('/bootstrap', async (c) => {
+// بدنه‌ی ساخت جدا شده تا رندرِ سمت سرور (ssr.ts) هم از همان استفاده کند.
+export async function bootstrapPayload(db: D1Database) {
   const [lessonRows, taskRows, annRows, settingRows, handoutRows, handoutAttRows, bellRows] = await Promise.all([
-    c.env.DB.prepare(lessonQuery()).all<LessonRow>(),
-    c.env.DB.prepare(`
+    db.prepare(lessonQuery()).all<LessonRow>(),
+    db.prepare(`
       SELECT t.id, t.kind, t.title, t.description, t.due_at AS dueAt, t.priority, t.archived,
              t.created_at AS createdAt, t.updated_at AS updatedAt,
              s.id AS subjectId, s.name AS subjectName, s.color_key AS colorKey,
@@ -131,27 +132,27 @@ publicRoutes.get('/bootstrap', async (c) => {
       LEFT JOIN subjects s ON s.id = t.subject_id
       ORDER BY t.archived, t.due_at
     `).all<Record<string, unknown>>(),
-    c.env.DB.prepare(`
+    db.prepare(`
       SELECT n.id, n.title, n.body, n.pinned, n.published_at AS publishedAt,
              (SELECT COUNT(*) FROM attachments a WHERE a.parent_type='announcement' AND a.parent_id = n.id) AS att
       FROM announcements n
       ORDER BY n.pinned DESC, n.published_at DESC
     `).all<Record<string, unknown>>(),
-    c.env.DB.prepare(
+    db.prepare(
       'SELECT key, value FROM settings WHERE key IN (?,?,?,?)',
     ).bind('class_name', 'welcome_message', 'admin_note', 'rotation_anchor').all<{ key: string; value: string }>(),
-    c.env.DB.prepare(`
+    db.prepare(`
       SELECT h.id, h.title, h.description, h.created_at AS createdAt, h.updated_at AS updatedAt,
              s.id AS subjectId, s.name AS subjectName, s.color_key AS colorKey
       FROM handouts h
       LEFT JOIN subjects s ON s.id = h.subject_id
       ORDER BY h.updated_at DESC, h.id DESC
     `).all<Record<string, unknown>>(),
-    c.env.DB.prepare(
+    db.prepare(
       `SELECT parent_id AS parentId, id, filename, mime, size FROM attachments
        WHERE parent_type='handout' ORDER BY id`,
     ).all<Record<string, unknown>>(),
-    c.env.DB.prepare(bellQuery()).all(),
+    db.prepare(bellQuery()).all(),
   ]);
 
   const days = rowsToDays(lessonRows.results ?? []);
@@ -214,8 +215,10 @@ publicRoutes.get('/bootstrap', async (c) => {
   const settings: Record<string, string> = {};
   for (const r of settingRows.results ?? []) settings[r.key] = r.value;
 
-  return c.json({ ok: true, days, tasks: { active, expired }, announcements, handouts, settings, bells: bellRows.results ?? [], hwRange: hwRange() });
-});
+  return { ok: true, days, tasks: { active, expired }, announcements, handouts, settings, bells: bellRows.results ?? [], hwRange: hwRange() };
+}
+
+publicRoutes.get('/bootstrap', async (c) => c.json(await bootstrapPayload(c.env.DB)));
 
 publicRoutes.get('/lessons/:id', async (c) => {
   const id = Number(c.req.param('id'));
