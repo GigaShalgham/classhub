@@ -27,6 +27,17 @@ function el(tag, attrs = {}, ...children) {
   return node;
 }
 
+// آیکونِ خطی از sprite (همانِ icon در admin.js)
+function icon(name, cls = '') {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', cls ? `i ${cls}` : 'i');
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  use.setAttribute('href', `#i-${name}`);
+  svg.append(use);
+  return svg;
+}
+
 /**
  * یک فیلد تاریخ/ساعت جلالی می‌سازد و درون container می‌گذارد.
  * API:
@@ -48,10 +59,10 @@ export function createJalaliField(container) {
     'aria-label': 'ساعت',
   });
   const clearBtn = el('button', {
-    class: 'btn btn--ghost btn--sm', type: 'button', text: '✕',
+    class: 'btn btn--ghost btn--sm btn--icon', type: 'button',
     'aria-label': 'پاک‌کردن تاریخ', title: 'پاک‌کردن تاریخ',
     onclick: () => { setISO(null); },
-  });
+  }, icon('x'));
 
   // ---------- پاپ‌آور تقویم ----------
   const pop = el('div', { class: 'jdate-pop', hidden: '' });
@@ -93,18 +104,18 @@ export function createJalaliField(container) {
   const closePop = () => { pop.hidden = true; };
 
   const calBtn = el('button', {
-    class: 'btn btn--ghost btn--sm', type: 'button', text: '📅',
+    class: 'btn btn--ghost btn--sm btn--icon', type: 'button',
     'aria-label': 'انتخاب تاریخ', title: 'انتخاب تاریخ',
     onclick: () => (pop.hidden ? openPop() : closePop()),
-  });
+  }, icon('calendar'));
   const prevBtn = el('button', {
-    class: 'btn btn--ghost btn--sm', type: 'button', text: '‹', 'aria-label': 'ماه قبل',
-    onclick: () => { nav.jm -= 1; if (nav.jm < 1) { nav.jm = 12; nav.jy -= 1; } renderPop(); },
-  });
+    class: 'row-btn', type: 'button', 'aria-label': 'ماه قبل', title: 'ماه قبل',
+      onclick: () => { nav.jm -= 1; if (nav.jm < 1) { nav.jm = 12; nav.jy -= 1; } renderPop(); },
+  }, icon('chevron-right'));
   const nextBtn = el('button', {
-    class: 'btn btn--ghost btn--sm', type: 'button', text: '›', 'aria-label': 'ماه بعد',
-    onclick: () => { nav.jm += 1; if (nav.jm > 12) { nav.jm = 1; nav.jy += 1; } renderPop(); },
-  });
+    class: 'row-btn', type: 'button', 'aria-label': 'ماه بعد', title: 'ماه بعد',
+      onclick: () => { nav.jm += 1; if (nav.jm > 12) { nav.jm = 1; nav.jy += 1; } renderPop(); },
+  }, icon('chevron-left'));
   const todayBtn = el('button', {
     class: 'btn btn--ghost btn--sm', type: 'button', text: 'امروز',
     onclick: () => { const t = todayJalali(); nav.jy = t.jy; nav.jm = t.jm; renderPop(); },
@@ -199,6 +210,14 @@ export function createJalaliField(container) {
     el('div', { class: 'jdate-field__row' }, input, calBtn, timeInput, clearBtn),
     pop,
   );
+  // Escape داخلِ پاپ‌آور فقط همین پاپ‌آور را می‌بندد؛ توقفِ انتشار تا شیتِ زیرش باز بماند
+  wrap.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || pop.hidden) return;
+    e.stopPropagation();
+    closePop();
+    calBtn.focus();
+  });
+
   container.textContent = '';
   container.append(wrap);
   sync();

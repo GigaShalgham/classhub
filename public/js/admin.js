@@ -1,5 +1,5 @@
 // درس من — admin panel logic
-import { faDigits, formatJalali, formatJalaliDateTime, countdown, WEEK_DAY_NAMES, KIND_LABELS, KIND_ICONS, JALALI_MONTHS, toJalali, toJalaliParts, fromJalali, iranDayIndex, rollingWindow, weekParity, tehranLocalDate, todayJalali, tehranDayIndex, tehranHHMM, tehranDateISO } from './utils.js'
+import { faDigits, formatJalali, formatJalaliDateTime, countdown, WEEK_DAY_NAMES, KIND_LABELS, JALALI_MONTHS, toJalali, toJalaliParts, fromJalali, iranDayIndex, rollingWindow, weekParity, tehranLocalDate, todayJalali, tehranDayIndex, tehranHHMM, tehranDateISO } from './utils.js'
 import { createJalaliField } from './jdate.js';
 import { periodsPerDay, periodTimes, setBells, getBells, classDays, bellsOfDay } from './schedule.js';
 
@@ -20,21 +20,29 @@ const TOKEN_KEY = 'classhub_admin_token';
 function storedToken() { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } }
 function storeToken(t) { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch { /* private mode */ } }
 
-// ایموجی اختصاصی هر درس (همان نگاشت صفحه دانش‌آموز)
-const SUBJECT_EMOJI = [
-  ['کارگاه', '🔧'], ['ریاضی', '📐'], ['هندسه', '📐'], ['فیزیک', '🧲'], ['شیمی', '⚗️'],
-  ['زیست', '🌿'], ['ادبیات', '📖'], ['فارسی', '📖'], ['نگارش', '✍️'], ['انگلیسی', '🗣️'],
-  ['عربی', '🕌'], ['تاریخ', '🏺'], ['جغرافیا', '🗺️'], ['دینی', '🕊️'], ['ورزش', '⚽'],
-  ['هنر', '🎨'], ['دفاعی', '🛡️'], ['آزمایشگاه', '🧪'], ['نجوم', '🔭'], ['اقتصاد', '💰'],
-  ['فلسفه', '🤔'], ['روان', '🧠'], ['کامپیوتر', '💻'], ['برنامه', '💻'],
-];
-function subjectEmoji(name) {
-  if (!name) return '📚';
-  for (const [key, emoji] of SUBJECT_EMOJI) {
-    if (name.includes(key)) return emoji;
-  }
-  return '📚';
+// رنگِ درس در سراسرِ پنل: کلاسِ sub-* (همان کلاس‌های صفحه‌ی دانش‌آموز) متغیرهای
+// --t (رنگِ ملایم) و --c (رنگِ پررنگ) را برای اجزای داخلِ آن عنصر فراهم می‌کند.
+const SUBJECT_COLORS = ['lavender', 'blue', 'mint', 'pink', 'cream', 'green'];
+function subjectClass(colorKey) {
+  return SUBJECT_COLORS.includes(colorKey) ? `sub-${colorKey}` : '';
 }
+function subjectOf(id) {
+  return state.subjects.find((s) => String(s.id) === String(id)) ?? null;
+}
+
+// آیکونِ خطیِ هر نوعِ مهلت (از sprite)، به‌جای ایموجی
+const KIND_ICONS_SVG = { exam: 'edit', quiz: 'zap', submission: 'download', project: 'layers', research: 'search', presentation: 'mic' };
+// اولویتِ «معمولی» برچسب نمی‌گیرد؛ فقط «مهم» و «کم‌اهمیت» مشخص می‌شوند
+const PRIORITY_TAG = { high: ['tag--danger', 'مهم'], low: ['tag', 'کم‌اهمیت'] };
+
+// پرچمِ «نشست منقضی شده»: با چند پاسخِ ۴۰۱ پشتِ‌سرِهم، صفحه فقط یک‌بار بارگذاری می‌شود
+let sessionExpiredAt = 0;
+// شماره‌ی سریالیِ هر بار بازشدنِ ادیتورِ تکلیف: پاسخِ درخواستِ قدیمی‌تر را نادیده می‌گیرد
+let hwEditorSeq = 0;
+// فیلدهای فرمِ «ظاهرِ سایت» و آخرین مقداری که از سرور در آن‌ها نوشته شده،
+// تا بازخوانیِ دوره‌ای وسطِ تایپِ مدیر، ورودی را بازنویسی نکند
+const SETTINGS_FIELDS = { setClassName: 'class_name', setWelcome: 'welcome_message', setNote: 'admin_note' };
+const settingsFilled = {};
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -189,6 +197,8 @@ async function api(path, options = {}) {
       if (!res.ok) {
         const err = new Error(data.error || `خطای ${res.status}`);
         err.status = res.status;
+        // نشستِ مدیر تمام شده است (نه خطای ورود): بعد از پرتاب، یک‌بار اعلام و بازگشت به ورود
+        if (res.status === 401) sessionExpired();
         throw err;
       }
       return data;
@@ -231,23 +241,33 @@ function icon(name, cls = '') {
   return svg;
 }
 
-function toast(msg, type = 'info') {
-  const t = el('div', { class: `toast toast--${type}`, text: msg });
+// ---------- پوسته: پیام‌ها، تأیید، نشست، هیرو و تب‌ها ----------
+// پیامِ کوتاهِ پایینِ صفحه: آیکونِ خطیِ هم‌خانواده با نوعِ پیام + متن
+function toast(msg, type = 'info', ms = 0) {
+  const kind = ['success', 'error', 'info'].includes(type) ? type : 'info';
+  const t = el('div', { class: `toast toast--${kind}` },
+    icon(kind === 'success' ? 'check-circle' : kind === 'error' ? 'alert' : 'info'),
+    el('span', { class: 'toast__text', text: msg }));
   $('#toastRegion').append(t);
+  // پیامِ خطا بیشتر می‌ماند تا خوانده شود
+  const life = ms || (kind === 'error' ? 5200 : 3400);
   setTimeout(() => {
     t.style.transition = 'opacity .4s, transform .4s';
     t.style.opacity = '0';
     t.style.transform = 'translateY(10px)';
     setTimeout(() => t.remove(), 400);
-  }, 3400);
+  }, life);
 }
 
-function confirmDialog(text) {
+// دیالوگِ تأیید: فوکوس روی «بی‌خیال» می‌نشیند تا Enter یا Space اتفاقی عملِ خطرناک را تأیید نکند
+function confirmDialog(text, title = 'تأییدِ عملیات') {
   return new Promise((resolve) => {
-    $('#confirmText').textContent = text;
     const overlay = $('#confirmOverlay');
+    $('#confirmTitle').textContent = title;
+    $('#confirmText').textContent = text;
     overlay.hidden = false;
     requestAnimationFrame(() => overlay.classList.add('overlay--open'));
+    $('#confirmNo').focus();
     const done = (val) => {
       overlay.classList.remove('overlay--open');
       setTimeout(() => { overlay.hidden = true; }, 250);
@@ -303,7 +323,7 @@ function initMirrorOriginPicker() {
   label.htmlFor = 'mirrorOrigin';
   label.textContent = 'سرور متصل (سایت زنده‌ی درس من)';
   const select = document.createElement('select');
-  select.className = 'input';
+  select.className = 'select';
   select.id = 'mirrorOrigin';
   for (const o of LIVE_ORIGINS) {
     const opt = document.createElement('option');
@@ -325,7 +345,8 @@ async function handleLoginInner() {
   });
   storeToken(data.token); // برای آینه: توکن نگه می‌داریم (کوکی کراس‌سایتی نیست)
   state.me = data.admin;
-  toast('خوش آمدید! 🌸', 'success');
+  $('#loginHint').textContent = '';
+  toast(`خوش آمدید، ${data.admin?.username || 'مدیر'}.`, 'success');
   showAdmin();
 }
 
@@ -341,7 +362,14 @@ function showAdmin() {
   $('#adminView').classList.remove('hidden');
   const name = state.me?.username || 'مدیر';
   const sub = $('#adminHeroSub');
-  if (sub) sub.textContent = `خوش آمدید ${name}! تغییرات بلافاصله برای کل کلاس نمایش داده می‌شود.`;
+  if (sub) {
+    sub.textContent = `خوش آمدید، ${name}. امروز ${formatJalali(tehranLocalDate(), { withWeekday: true })} است؛ هر تغییری بلافاصله برای کلِ کلاس نمایش داده می‌شود.`;
+  }
+  $('#adminHeroStats')?.classList.add('hero-stats--enter');
+  // آخرین تبِ بازشده (پیش‌فرض: برنامه) — بعد از بارگذاریِ مجدد، مدیر همان‌جا می‌ماند
+  let last = 'lessons';
+  try { last = sessionStorage.getItem('classhub_admin_tab') || 'lessons'; } catch { /* private mode */ }
+  switchTab(document.querySelector(`.admin-tab[data-tab="${last}"]`) ? last : 'lessons');
   refreshAll();
 }
 
@@ -385,7 +413,10 @@ function uploadWithProgress(fd, onProgress) {
       let data = {};
       try { data = JSON.parse(xhr.responseText || '{}'); } catch { /* بدنه‌ی خالی */ }
       if (xhr.status >= 200 && xhr.status < 300) resolve(data);
-      else reject(new Error(data.error || `خطای ${xhr.status}`));
+      else {
+        if (xhr.status === 401) sessionExpired();
+        reject(new Error(data.error || `خطای ${xhr.status}`));
+      }
     };
     xhr.onerror = () => reject(new Error('اتصال به سرور برقرار نشد.'));
     xhr.ontimeout = () => reject(new Error('شبکه کند است — زمان بارگذاری تمام شد.'));
@@ -435,57 +466,42 @@ function renderBells() {
   if (!wrap) return;
   // پیش‌نویس از زنگ‌های نرمال‌شده‌ی schedule.js (نه پاسخ خام API با کلیدهای camelCase)
   if (!bellsDraft) bellsDraft = JSON.parse(JSON.stringify(getBells()));
+  const today = tehranDayIndex();
   wrap.textContent = '';
+  let total = 0;
+  let daysWithBells = 0;
   for (let d = 0; d < 7; d++) {
     const rows = bellsDraft.filter((b) => b.day === d).sort((a, b) => a.start_time.localeCompare(b.start_time));
-    const card = el('div', { class: `bell-day${rows.length ? '' : ' bell-day--off'}` });
-    const head = el('div', { class: 'bell-day__head' },
-      el('span', { class: 'bell-day__name', text: WEEK_DAY_NAMES[d] }),
-      el('span', { class: 'bell-day__count', text: rows.length ? `${faDigits(rows.length)} زنگ` : 'تعطیل / بدون زنگ' }),
-    );
-    card.append(head);
+    total += rows.length;
+    if (rows.length) daysWithBells += 1;
+    const card = el('div', { class: `bell-day${rows.length ? '' : ' bell-day--off'}${d === today ? ' bell-day--today' : ''}`, 'data-day': String(d) },
+      el('div', { class: 'bell-day__head' },
+        el('span', { class: 'bell-day__name' },
+          el('span', { class: 'bell-day__idx', text: faDigits(d + 1) }),
+          WEEK_DAY_NAMES[d],
+          d === today ? el('span', { class: 'bell-day__today', text: 'امروز' }) : null),
+        el('span', { class: 'bell-day__count', text: rows.length ? `${faDigits(rows.length)} زنگ` : 'بدون زنگ' })));
     const list = el('div', { class: 'bell-day__rows' });
-    rows.forEach((b, i) => {
-      const row = el('div', { class: 'bell-row' },
-        el('span', { class: 'bell-row__n', text: `زنگ ${faDigits(i + 1)}` }),
-      );
-      const sIn = el('input', { class: 'input bell-row__time', type: 'time', value: b.start_time, 'aria-label': `شروع زنگ ${i + 1} ${WEEK_DAY_NAMES[d]}` });
-      row.append(sIn, el('span', { class: 'bell-row__sep', text: 'تا' }));
-      const eIn = el('input', { class: 'input bell-row__time', type: 'time', value: b.end_time, 'aria-label': `پایان زنگ ${i + 1} ${WEEK_DAY_NAMES[d]}` });
-      row.append(eIn);
-      // هر تغییر ورودی، همان لحظه در پیش‌نویس نوشته می‌شود
-      const touch = () => {
-        bellsDirty = true;
-        $('#bellsStatus').textContent = 'تغییرات ذخیره نشده — «ذخیره‌ی زنگ‌ها» را بزنید.';
-      };
-      sIn.addEventListener('change', () => { if (sIn.value) { b.start_time = sIn.value; touch(); } });
-      eIn.addEventListener('change', () => { if (eIn.value) { b.end_time = eIn.value; touch(); } });
-      const del = el('button', { class: 'btn btn--danger btn--sm', type: 'button', title: 'حذف این زنگ', 'aria-label': `حذف زنگ ${i + 1} ${WEEK_DAY_NAMES[d]}` }, icon('x'));
-      del.addEventListener('click', () => {
-        bellsDraft = bellsDraft.filter((x) => x !== b);
-        bellsDirty = true;
-        renderBells();
-      });
-      row.append(del);
-      list.append(row);
-    });
+    rows.forEach((b, i) => list.append(bellRow(b, d, i)));
     card.append(list);
-    const add = el('button', { class: 'btn btn--ghost btn--sm bell-day__add', type: 'button' }, '＋ افزودن زنگ');
+    const add = el('button', { class: 'btn btn--dash btn--sm bell-day__add', type: 'button' }, icon('plus'), el('span', { text: 'افزودنِ زنگ' }));
     add.addEventListener('click', () => {
-      // زنگ جدید: شروع = پایانِ زنگِ قبلی + ۱۵ دقیقه تفریح؛ مدت ۷۵ دقیقه
-      const lastEnd = rows.length ? rows[rows.length - 1].end_time : '07:45';
-      const [h, m] = lastEnd.split(':').map(Number);
-      const startMin = Math.min(h * 60 + m + 15, 22 * 60);
-      const endMin = Math.min(startMin + 75, 23 * 60 + 45);
-      const fmt = (x) => `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
-      bellsDraft.push({ day: d, period: rows.length + 1, start_time: fmt(startMin), end_time: fmt(endMin) });
+      // زنگِ نخستِ یک روزِ خالی از ۰۷:۴۵ شروع می‌شود؛ زنگِ بعدی: پایانِ قبلی + ۱۵ دقیقه تفریح، ۷۵ دقیقه طول
+      const last = rows[rows.length - 1];
+      const startMin = last ? Math.min(toMin(last.end_time) + 15, 22 * 60) : 7 * 60 + 45;
+      bellsDraft.push({ day: d, period: rows.length + 1, start_time: fromMin(startMin), end_time: fromMin(Math.min(startMin + 75, 23 * 60 + 45)) });
       bellsDirty = true;
       renderBells();
+      // روی دستگاهِ دارایِ ماوس، فوکوس روی ساعتِ شروعِ زنگِ تازه (روی لمسی، فوکوسِ خودکار صفحه‌کلیدِ زمان را باز می‌کند)
+      if (window.matchMedia('(pointer: fine)').matches) {
+        wrap.querySelector(`.bell-day[data-day="${d}"] .bell-row:last-of-type .bell-row__start`)?.focus();
+      }
     });
     card.append(add);
     wrap.append(card);
   }
-  $('#bellsStatus').textContent = bellsDirty ? 'تغییرات ذخیره نشده — «ذخیره‌ی زنگ‌ها» را بزنید.' : '';
+  setTag('bellsTag', total ? `${faDigits(total)} زنگ در ${faDigits(daysWithBells)} روز` : 'زنگی تعریف نشده است');
+  setBellsStatus();
 }
 
 async function saveBells() {
@@ -494,20 +510,40 @@ async function saveBells() {
   const out = [];
   for (let d = 0; d < 7; d++) {
     const rows = bellsDraft.filter((b) => b.day === d).sort((a, b) => a.start_time.localeCompare(b.start_time));
+    // بررسیِ سمتِ کاربر: پایان بعد از شروع، و بدون هم‌پوشانی — پیامِ روشن به‌جای خطای خامِ سرور
+    for (let i = 0; i < rows.length; i++) {
+      if (!(toMin(rows[i].start_time) < toMin(rows[i].end_time))) {
+        toast(`در ${WEEK_DAY_NAMES[d]}، پایانِ زنگِ ${faDigits(i + 1)} باید بعد از شروعِ آن باشد.`, 'error');
+        return;
+      }
+      if (i > 0 && toMin(rows[i].start_time) < toMin(rows[i - 1].end_time)) {
+        toast(`در ${WEEK_DAY_NAMES[d]}، زنگِ ${faDigits(i)} و زنگِ ${faDigits(i + 1)} روی هم می‌افتند.`, 'error');
+        return;
+      }
+    }
     rows.forEach((b, i) => out.push({ day: d, period: i + 1, start: b.start_time, end: b.end_time }));
   }
   try {
-    await api('/api/admin/bells', { method: 'PUT', body: { bells: out } });
-    bellsDirty = false;
-    toast('زنگ‌ها ذخیره شد ✅', 'success');
-    await refreshAll();
-    renderGrid();
+    await withBusy($('#bellsSave'), async () => {
+      await api('/api/admin/bells', { method: 'PUT', body: { bells: out } });
+      // پیش‌نویس کنار می‌رود تا refreshAll زنگ‌های ذخیره‌شده را از پاسخِ تازه بسازد
+      bellsDraft = null;
+      bellsDirty = false;
+      toast('زنگ‌ها ذخیره شد.', 'success');
+      await refreshAll();
+    });
   } catch (err) {
     toast(err.message, 'error');
   }
+  setBellsStatus();
 }
 
-function bellsTemplate() {
+async function bellsTemplate() {
+  // الگو پیش‌نویسِ فعلی را جایگزین می‌کند: اگر زنگی تنظیم شده، پیش از جایگزینی تأیید گرفته شود
+  if (bellsDraft?.length) {
+    const ok = await confirmDialog('الگوی آماده، زنگ‌های فعلیِ این پیش‌نویس را جایگزین می‌کند. تا «ذخیره‌ی زنگ‌ها» را نزنید چیزی روی سرور نمی‌رود.', 'اعمالِ الگوی ۴ زنگ');
+    if (!ok) return;
+  }
   // الگوی رایج مدارس: شنبه تا چهارشنبه ۴ زنگِ ۷۵ دقیقه‌ای از ۰۷:۴۵
   const tpl = [['07:45', '09:00'], ['09:15', '10:30'], ['11:00', '12:15'], ['12:30', '13:45']];
   bellsDraft = [];
@@ -533,55 +569,75 @@ function updateSetupBanner() {
   banner.classList.remove('hidden');
   banner.textContent = '';
   const step = (n, done, title, desc, btn) => el('div', { class: `setup-step${done ? ' setup-step--done' : ''}` },
-    el('span', { class: 'setup-step__n', text: done ? '✅' : faDigits(n) }),
+    el('span', { class: 'setup-step__n' }, done ? icon('check') : faDigits(n)),
     el('div', { class: 'setup-step__body' },
       el('div', { class: 'setup-step__title', text: title }),
       el('div', { class: 'setup-step__desc', text: desc }),
-      btn),
-  );
-  const goto = (tab, label) => {
-    const b = el('button', { class: 'btn btn--ghost btn--sm', type: 'button' }, label);
-    b.addEventListener('click', () => {
-      const tabBtn = document.querySelector(`.admin-tab[data-tab="${tab}"]`);
-      tabBtn?.click();
-    });
-    return b;
-  };
+      btn));
+  const goto = (tab, label) => el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => switchTab(tab) },
+    icon('chevron-left'), el('span', { text: label }));
   banner.append(
-    el('h3', { class: 'setup-banner__title', text: '🚀 راه‌اندازی پنل کلاس' }),
-    step(1, hasBells, 'ساخت زنگ‌ها', 'ساعت شروع و پایان زنگ‌های هر روز هفته را تعیین کنید (یا از الگوی آماده استفاده کنید).', goto('bells', 'رفتن به زنگ‌ها')),
-    step(2, hasSubjects, 'افزودن درس‌ها', 'فهرست درس‌های کلاس را با رنگ دلخواه بسازید.', goto('subjects', 'رفتن به درس‌ها')),
-    step(3, hasLessons, 'چیدن برنامه‌ی هفتگی', 'در جدول برنامه، درسِ هر زنگ را انتخاب و ذخیره کنید. زنگ‌های گردشی هم همان‌جا تنظیم می‌شوند.', goto('lessons', 'رفتن به برنامه')),
-  );
+    el('h3', { class: 'setup-banner__title' }, icon('info'), 'کلاس هنوز کامل راه‌نیفتاده است'),
+    step(1, hasBells, 'ساختِ زنگ‌ها', 'ساعتِ شروع و پایانِ زنگ‌های هر روزِ هفته را تعیین کنید (یا از «الگوی ۴ زنگ» استفاده کنید).', goto('bells', 'رفتن به زنگ‌ها')),
+    step(2, hasSubjects, 'افزودنِ درس‌ها', 'فهرستِ درس‌های کلاس را با رنگِ دلخواه بسازید.', goto('subjects', 'رفتن به درس‌ها')),
+    step(3, hasLessons, 'چیدنِ برنامه‌ی هفتگی', 'در جدولِ برنامه، درسِ هر زنگ را انتخاب و ذخیره کنید. زنگ‌های گردشی هم همان‌جا تنظیم می‌شوند.', null));
 }
 
-// ---------- data refresh ----------
-// کاشی‌های آمارِ هروی ادمین — وضعیت کلی برنامه از همان state موجود
+// ---------- آمارِ هیرو و شمارِ تب‌ها ----------
+// کاشی‌های آمارِ هیرو + شمارِ کنارِ هر تب — همه از همان state موجود
 function renderAdminStats() {
   const set = (id, v) => { const n = document.getElementById(id); if (n) n.textContent = faDigits(String(v)); };
-  const nLessons = state.scheduleDays.reduce((n, day) => n + (day?.length ?? 0), 0);
+  let nLessons = 0;
+  for (const day of state.scheduleDays) nLessons += day?.length ?? 0;
   set('statLessons', nLessons);
-  // تکالیفِ همین هفته‌ی فوکوس (نه همه‌ی تاریخ‌ها) — همان منطقِ لیستِ تکالیف
+  // تکالیفِ همین هفته‌ی در حال مرور (نه همه‌ی تاریخ‌ها) — همان منطقِ فهرستِ تکالیف
   let nHw = 0;
   for (let d = 0; d < 7; d++) {
-    const lessons = state.scheduleDays[d] || [];
     const hwDate = dateOfDayInFocus(d);
-    for (const lesson of lessons) if (lesson.hwByDate?.[hwDate]) nHw += 1;
+    for (const lesson of state.scheduleDays[d] || []) if (lesson.hwByDate?.[hwDate]) nHw += 1;
   }
   set('statHomework', nHw);
   set('statTasks', state.tasks.active.length);
   set('statAnns', state.announcements.length);
+  const counts = {
+    tasks: state.tasks.active.length,
+    announcements: state.announcements.length,
+    handouts: state.handouts.length,
+    subjects: state.subjects.length,
+  };
+  for (const n of document.querySelectorAll('.admin-tab__count[data-count]')) {
+    const v = counts[n.dataset.count] ?? 0;
+    n.textContent = faDigits(v);
+    n.hidden = v === 0;
+  }
+  const cls = $('#adminHeroClass');
+  if (cls) cls.textContent = state.settings.class_name || 'پنل مدیریت';
+  renderHeroNext();
 }
 
-async function refreshAll() {  const [sched, tasks, anns, subjects, settings, tg, houts] = await Promise.allSettled([
-    api('/api/schedule'), api('/api/tasks'), api('/api/announcements'), api('/api/subjects'), api('/api/settings'), api('/api/admin/telegram'), api('/api/admin/handouts'),
+// ---------- data refresh ----------
+// همه‌ی داده‌های پنل از سرور خوانده و همه‌ی تب‌ها از نو ساخته می‌شوند.
+// وضعیتِ انبارِ تلگرام جدا خوانده می‌شود: سرور برای آن به تلگرام تلفن می‌زند و
+// نباید بقیه‌ی پنل (برنامه، مهلت‌ها، …) منتظرِ آن بماند.
+async function refreshAll() {
+  const [sched, tasks, anns, subjects, settings, houts] = await Promise.allSettled([
+    api('/api/schedule'), api('/api/tasks'), api('/api/announcements'), api('/api/subjects'), api('/api/settings'), api('/api/admin/handouts'),
   ]);
-  // وضعیت انبار تلگرام از ابتدای بوت لازم است: سقف فایل و برچسب‌ها به آن وابسته‌اند
-  if (tg.status === 'fulfilled') { state.tg = tg.value; updateTgUi(); }
+  api('/api/admin/telegram')
+    .then((tg) => { state.tg = tg; updateTgUi(); })
+    .catch(() => { /* وضعیتِ قبلی می‌ماند */ });
+  // خطای ۴۰۱ (نشستِ منقضی) جای خودش اعلام می‌شود؛ بقیه‌ی خطاها یک پیام می‌گیرند
+  // تا مدیر با داده‌ی کهنه، چیزی را دوباره ثبت نکند
+  const failed = [sched, tasks, anns, subjects, settings, houts]
+    .find((r) => r.status === 'rejected' && r.reason?.status !== 401);
+  if (failed) {
+    toast(`بخشی از اطلاعاتِ کلاس تازه نشد (${failed.reason?.message || 'خطای شبکه'}). چند لحظه بعد دوباره تلاش کنید.`, 'error');
+  }
   if (sched.status === 'fulfilled') {
     state.scheduleDays = sched.value.days;
     state.bells = sched.value.bells ?? [];
     setBells(state.bells);
+    // پیش‌نویسِ ذخیره‌نشده‌ی زنگ‌ها سرِ جایش می‌ماند (renderBells از همان پیش‌نویس می‌سازد)
     renderBells();
   }
   if (tasks.status === 'fulfilled') state.tasks = { active: tasks.value.active, expired: tasks.value.expired };
@@ -592,8 +648,7 @@ async function refreshAll() {  const [sched, tasks, anns, subjects, settings, tg
   // کلیدهای API سبک‌اند — در refresh اصلی نمی‌آیند؛ موقع بازکردن تب بار می‌شوند
   if (!state.apiKeys) refreshApiKeys().catch(() => {});
   renderAdminStats();
-  // بنر بعد از آماده‌شدن همه‌ی state (subjects/bells/lessons) ارزیابی می‌شود —
-  // قبلاً subjects هنوز خالی بود و بنر هرگز پنهان نمی‌شد.
+  // بنر بعد از آماده‌شدن همه‌ی state (subjects/bells/lessons) ارزیابی می‌شود
   updateSetupBanner();
   renderLessonsTab();
   renderTasksTab();
@@ -603,6 +658,7 @@ async function refreshAll() {  const [sched, tasks, anns, subjects, settings, tg
   renderCalendar();
   fillSettingsForm();
   renderRotationCard();
+  updateTgUi();
 }
 
 // ---------- lessons tab: weekly grid editor ----------
@@ -612,13 +668,22 @@ const grid = {
   dirty: new Set(),
 };
 
+// فهرستِ درس‌های فرمِ مهلت: مقدارِ انتخاب‌شده (مثلاً هنگامِ ویرایش) پس از بازسازی حفظ می‌شود
 function fillSelects() {
-  const taskSubjSel = $('#taskSubject');
-  taskSubjSel.textContent = '';
-  taskSubjSel.append(el('option', { value: '', text: '— بدون درس —' }));
-  for (const s of state.subjects) {
-    taskSubjSel.append(el('option', { value: s.id, text: s.name }));
+  const sel = $('#taskSubject');
+  if (!sel) return;
+  const cur = sel.value;
+  sel.textContent = '';
+  sel.append(el('option', { value: '', text: '— بدون درس —' }));
+  for (const s of state.subjects) sel.append(el('option', { value: String(s.id), text: s.name }));
+  if (cur && ![...sel.options].some((o) => o.value === cur)) {
+    // درسِ مهلتِ در حالِ ویرایش از فهرستِ درس‌ها حذف شده است: گزینه‌ای موقت تا انتخابِ فعلی نپرد
+    const t = findTask($('#taskId').value);
+    if (t && String(t.subject_id) === cur) {
+      sel.append(el('option', { value: cur, text: `${t.subject_name || 'درس'} (از فهرستِ درس‌ها حذف شده)` }));
+    }
   }
+  sel.value = [...sel.options].some((o) => o.value === cur) ? cur : '';
 }
 
 function gridKey(day, period) { return `${day}-${period}`; }
@@ -626,15 +691,23 @@ function gridKey(day, period) { return `${day}-${period}`; }
 function renderGrid() {
   const head = $('#gridHead');
   const body = $('#gridBody');
+  // مقدارِ خانه‌های ویرایش‌شده‌ای که هنوز ذخیره نشده‌اند را قبل از بازسازیِ جدول نگه می‌داریم:
+  // هر بازخوانی (پس از ذخیره‌ی یک مهلت، اطلاعیه و…) جدول را از نو می‌سازد و این ویرایش‌ها نباید بی‌صدا بپرند
+  const pending = {};
+  for (const td of body.querySelectorAll('td.grid-cell[data-key]')) {
+    const sel = td.querySelector('.grid-cell__select:not(.grid-cell__select--alt)');
+    const alt = td.querySelector('.grid-cell__select--alt');
+    if (td.classList.contains('grid-cell--dirty') && sel && alt) {
+      pending[td.dataset.key] = { subjectId: sel.value ? Number(sel.value) : null, altSubjectId: alt.value ? Number(alt.value) : null };
+    }
+  }
   head.textContent = '';
   body.textContent = '';
 
   // سرستون: زنگ + بازه زمانی — از زنگ‌های پیکربندی‌شده (بیشترین تعداد زنگ بین روزها)
   const days = classDays();
   const maxP = days.reduce((m, d) => Math.max(m, periodsPerDay(d)), 0);
-  const hr = el('tr', {},
-    el('th', { text: 'زنگ ↓', style: 'text-align:right;' }),
-  );
+  const hr = el('tr', {}, el('th', { class: 'grid-th-corner', scope: 'col' }, 'روز / زنگ'));
   for (let p = 1; p <= maxP; p++) {
     // بازه‌ی زمانی هر ستون از اولین روزِ دارای این زنگ
     let range = '';
@@ -642,151 +715,166 @@ function renderGrid() {
       const bt = periodTimes(d, p);
       if (bt) { range = `${bt[0]}–${bt[1]}`; break; }
     }
-    hr.append(el('th', {}, `${faDigits(p)}`,
+    hr.append(el('th', { scope: 'col' },
+      el('span', { class: 'grid-th__n', text: faDigits(p) }),
       el('span', { class: 'grid-day-sub', text: range })));
   }
   head.append(hr);
 
-  // سلول‌ها از داده سرور — نشانگر 📝 از تکلیفِ همان روز در هفته‌ی در حال مرور
-  grid.cells = {};
+  // خانه‌ها از داده سرور: saved = آنچه روی سرور است، cells = مقدارِ فعلیِ فرم (با ویرایش‌های ذخیره‌نشده)
+  // نشانگرِ تکلیف مربوط به همان روز در هفته‌ی در حال مرور است
+  grid.saved = {};
   for (let d = 0; d < 7; d++) {
     const hwDate = dateOfDayInFocus(d);
     for (const l of state.scheduleDays[d] || []) {
-      grid.cells[gridKey(d, l.period)] = {
+      grid.saved[gridKey(d, l.period)] = {
         lessonId: l.id, subjectId: l.subject_id, altSubjectId: l.alt_subject_id ?? null,
         hwSet: Boolean(l.hwByDate?.[hwDate]),
       };
     }
   }
+  grid.cells = {};
+  for (const key of Object.keys(grid.saved)) grid.cells[key] = { ...grid.saved[key] };
+  for (const [key, val] of Object.entries(pending)) {
+    grid.cells[key] = { ...(grid.saved[key] ?? { lessonId: null, subjectId: null, altSubjectId: null, hwSet: false }), ...val };
+  }
 
+  const todayISO = tehranTodayISO();
   if (!days.length) {
     // هنوز زنگی ساخته نشده — راه‌اندازی تازه
-    body.append(el('tr', {}, el('td', {
-      class: 'grid-empty',
-      colspan: String(maxP + 1),
-      text: 'هنوز زنگی ساخته نشده است. از تب «🔔 زنگ‌ها» ساختار روزهای کلاس را بسازید.',
-    })));
+    const go = el('button', { class: 'btn btn--primary btn--sm', type: 'button', onclick: () => switchTab('bells') },
+      icon('bell'), el('span', { text: 'رفتن به تبِ زنگ‌ها' }));
+    body.append(el('tr', {}, el('td', { class: 'grid-empty-row', colspan: String(maxP + 1) },
+      emptyState('bell', 'هنوز زنگی ساخته نشده است',
+        'برای چیدنِ برنامه، اول ساعتِ شروع و پایانِ زنگ‌های هر روز را در تب «زنگ‌ها» تعیین کنید (یا همان‌جا الگوی آماده را بزنید).', go))));
   }
-  const todayISO = tehranTodayISO();
   for (const d of days) {
-    const dayBells = bellsOfDay(d);
+    const nBells = bellsOfDay(d).length;
     const dayISO = dateOfDayInFocus(d);
     const j = jalaliOfISO(dayISO);
     // تاریخِ واقعیِ این روز در هفته‌ی در حال مرور، تا معلوم باشد تکلیف برای کدام تاریخ ثبت می‌شود
-    const when = [`${faDigits(j.jd)} ${JALALI_MONTHS[j.jm - 1]}`];
-    if (dayISO === todayISO) when.push('امروز');
-    if (dayBells.length) when.push(`تا ${dayBells[dayBells.length - 1].end_time}`);
-    const tr = el('tr', { class: 'grid-row' });
+    const isToday = dayISO === todayISO;
+    const tr = el('tr', { class: `grid-row${isToday ? ' grid-row--today' : ''}` });
     tr.append(el('td', { class: 'grid-row__day' },
-      WEEK_DAY_NAMES[d],
-      el('small', { text: when.join(' · ') })));
-    for (const b of dayBells) {
-      tr.append(gridCellEl(d, b.period));
+      el('span', { class: 'grid-day__name', text: WEEK_DAY_NAMES[d] }),
+      el('span', { class: 'grid-day__date', text: `${faDigits(j.jd)} ${JALALI_MONTHS[j.jm - 1]}` }),
+      isToday ? el('span', { class: 'grid-day__tag', text: 'امروز' }) : null));
+    // خانه‌های بدونِ زنگ در آن روز (انتهای ردیف) با الگوی «بدون کلاس» پر می‌شوند تا جدول مستطیل بماند
+    for (let p = 1; p <= maxP; p++) {
+      tr.append(p <= nBells ? gridCellEl(d, p) : el('td', { class: 'grid-cell grid-cell--disabled' }));
     }
     body.append(tr);
   }
-  grid.dirty.clear();
   updateGridStatus();
 }
 
+// خانه‌ی (روز، زنگ): فهرستِ درس، فهرستِ درسِ گردشی، ساعت و دکمه‌ی تکلیف.
+// مقدارِ فعلی با آنچه روی سرور است مقایسه می‌شود؛ تفاوت = «ذخیره‌نشده»
 function gridCellEl(day, period) {
+  const key = gridKey(day, period);
+  const saved = grid.saved[key] ?? { lessonId: null, subjectId: null, altSubjectId: null, hwSet: false };
+  const cur = grid.cells[key] ?? { ...saved };
   const bt = periodTimes(day, period) ?? ['--:--', '--:--'];
-  const [t0, t1] = bt;
-  const cellData = grid.cells[gridKey(day, period)];
-  const td = el('td', { class: 'grid-cell' });
+  const td = el('td', { class: 'grid-cell', 'data-key': key });
 
   const sel = el('select', { class: 'grid-cell__select', 'aria-label': `درس ${WEEK_DAY_NAMES[day]} زنگ ${faDigits(period)}` });
   sel.append(el('option', { value: '', text: '— خالی —' }));
-  for (const s of state.subjects) {
-    sel.append(el('option', { value: s.id, text: s.name }));
-  }
-  sel.value = cellData?.subjectId ?? '';
-  if (!cellData?.subjectId) sel.classList.add('grid-cell__select--empty');
+  for (const s of state.subjects) sel.append(el('option', { value: String(s.id), text: s.name }));
+  sel.value = cur.subjectId == null ? '' : String(cur.subjectId);
 
   // درس گردشی (دوم): زنگ‌هایی که هفته‌به‌هفته بین دو درس می‌چرخند
   const altSel = el('select', { class: 'grid-cell__select grid-cell__select--alt', 'aria-label': `درس گردشی ${WEEK_DAY_NAMES[day]} زنگ ${faDigits(period)}` });
-  const rebuildAlt = () => {
+  // keep=true: مقدارِ فعلیِ فهرستِ گردشی نگه داشته می‌شود؛ وقتی درسِ اصلی عوض شد، گردشیِ هم‌نامِ آن کنار می‌رود
+  const rebuildAlt = (keep) => {
+    const prev = keep ? altSel.value : '';
     altSel.textContent = '';
-    altSel.append(el('option', { value: '', text: '🔄 گردشی: ندارد' }));
-    const mainId = Number(sel.value);
+    altSel.append(el('option', { value: '', text: 'بدون درسِ گردشی' }));
+    const mainId = sel.value;
     for (const s of state.subjects) {
-      if (Number(s.id) === mainId) continue;
-      altSel.append(el('option', { value: s.id, text: `🔄 گردشی: ${s.name}` }));
+      if (String(s.id) === mainId) continue;
+      altSel.append(el('option', { value: String(s.id), text: `گردشی: ${s.name}` }));
     }
-    // اگر درس اصلی تغییر کرده، انتخاب قبلی گردشی معتبر می‌ماند مگر همانِ اصلی شود
-    const curVal = cellData && Number(sel.value) === Number(cellData.subjectId) ? cellData.altSubjectId : null;
-    altSel.value = curVal ?? '';
+    altSel.value = [...altSel.options].some((o) => o.value === prev) ? prev : '';
     altSel.classList.toggle('grid-cell__select--hidden', !sel.value);
   };
-  rebuildAlt();
-  const onSelChange = () => {
-    sel.classList.toggle('grid-cell__select--empty', !sel.value);
-    td.classList.add('grid-cell--dirty');
-    grid.dirty.add(gridKey(day, period));
-    updateGridStatus();
-  };
-  sel.addEventListener('change', () => { onSelChange(); rebuildAlt(); });
-  altSel.addEventListener('change', () => {
-    td.classList.add('grid-cell--dirty');
-    grid.dirty.add(gridKey(day, period));
-    updateGridStatus();
-  });
+  rebuildAlt(false);
+  if (cur.altSubjectId != null) altSel.value = [...altSel.options].some((o) => o.value === String(cur.altSubjectId)) ? String(cur.altSubjectId) : '';
 
-  const hwBtn = el('button', {
-    class: `grid-cell__hw${cellData?.hwSet ? ' grid-cell__hw--set' : ''}`,
-    type: 'button',
-    title: cellData?.hwSet ? 'ویرایش تکلیف' : 'ثبت تکلیف',
-    'aria-label': `تکلیف ${WEEK_DAY_NAMES[day]} زنگ ${faDigits(period)}`,
-  }, icon('clipboard'));
+  const hwBtn = el('button', { class: 'hw-chip', type: 'button' }, icon('clipboard'), el('span', { text: 'تکلیف' }));
   hwBtn.addEventListener('click', () => {
-    const cur = grid.cells[gridKey(day, period)];
-    if (!cur?.subjectId) {
-      toast('اول درس این خانه را انتخاب و برنامه را ذخیره کنید.', 'error');
+    if (!saved.lessonId) {
+      toast('برای ثبتِ تکلیف، اول برنامه را ذخیره کنید.', 'error');
       return;
     }
-    if (!cur.lessonId) {
-      toast('برای فعال‌شدن دکمه تکلیف، اول برنامه را ذخیره کنید.', 'error');
-      return;
-    }
-    // درس از state سرور — تکلیف برای تاریخِ همین روز در هفته‌ی در حال مرور
-    const lesson = (state.scheduleDays[day] || []).find((l) => l.period === period);
+    // تکلیف برای تاریخِ همین روز در هفته‌ی در حال مرور
+    const lesson = (state.scheduleDays[day] || []).find((l) => l.id === saved.lessonId);
     if (lesson) openHwEditor(lesson, dateOfDayInFocus(day));
   });
 
-  const meta = el('div', { class: 'grid-cell__meta' },
-    el('span', { class: 'grid-cell__time', text: `${t0}–${t1}` }),
-    hwBtn);
+  const paint = () => {
+    const subjectId = sel.value ? Number(sel.value) : null;
+    const altSubjectId = altSel.value ? Number(altSel.value) : null;
+    grid.cells[key] = { ...saved, subjectId, altSubjectId };
+    const dirty = subjectId !== (saved.subjectId ?? null) || altSubjectId !== (saved.altSubjectId ?? null);
+    const sub = subjectOf(subjectId);
+    for (const c of [...td.classList]) if (c.startsWith('sub-')) td.classList.remove(c);
+    td.classList.toggle('grid-cell--filled', Boolean(subjectId));
+    td.classList.toggle('grid-cell--free', !subjectId);
+    td.classList.toggle('grid-cell--dirty', dirty);
+    if (sub) td.classList.add(subjectClass(sub.colorKey));
+    sel.classList.toggle('grid-cell__select--empty', !subjectId);
+    // دکمه‌ی تکلیف فقط برای خانه‌های ذخیره‌شده کار می‌کند (درسِ ذخیره‌نشده هنوز روی سرور وجود ندارد)
+    hwBtn.disabled = !saved.lessonId;
+    hwBtn.classList.toggle('hw-chip--set', Boolean(saved.hwSet));
+    hwBtn.title = !saved.lessonId
+      ? 'برای ثبتِ تکلیف، اول برنامه را ذخیره کنید'
+      : saved.hwSet ? 'ویرایشِ تکلیفِ این روز' : 'ثبتِ تکلیفِ این روز';
+    hwBtn.setAttribute('aria-label', `${saved.hwSet ? 'ویرایشِ' : 'ثبتِ'} تکلیفِ ${sub?.name ?? ''} — ${WEEK_DAY_NAMES[day]}، زنگِ ${faDigits(period)}`);
+    hwBtn.lastElementChild.textContent = saved.hwSet ? 'تکلیف دارد' : 'تکلیف';
+    if (dirty) grid.dirty.add(key);
+    else grid.dirty.delete(key);
+    updateGridStatus();
+  };
+  // درسِ اصلی عوض شد: درسِ گردشیِ قبلی اگر هنوز معتبر است می‌ماند (مگر همانِ درسِ اصلیِ تازه باشد)
+  sel.addEventListener('change', () => { rebuildAlt(true); paint(); });
+  altSel.addEventListener('change', paint);
 
-  td.append(sel, altSel, meta);
+  td.append(sel, altSel, el('div', { class: 'grid-cell__meta' },
+    el('span', { class: 'grid-cell__time', text: `${bt[0]}–${bt[1]}` }),
+    hwBtn));
+  paint();
   return td;
 }
 
+// نوارِ پایینِ جدول: شمارِ خانه‌های ذخیره‌نشده با نقطه‌ی کهربایی، یا «ذخیره شده»؛ دکمه فقط وقتی تغییری هست فعال است
 function updateGridStatus() {
   const st = $('#gridStatus');
-  if (grid.dirty.size) {
-    st.className = 'field__hint grid-status--dirty';
-    st.textContent = `${faDigits(grid.dirty.size)} خانه تغییر کرده — ذخیره نکنید از دست می‌رود!`;
-  } else {
-    st.className = 'field__hint grid-status--saved';
-    st.textContent = 'همه تغییرات ذخیره شده ✓';
-  }
+  if (!st) return;
+  const n = grid.dirty.size;
+  st.className = `save-bar__status ${n ? 'save-bar__status--dirty' : 'save-bar__status--saved'}`;
+  st.textContent = n
+    ? `${faDigits(n)} خانه‌ی برنامه تغییر کرده و هنوز ذخیره نشده است`
+    : 'همه‌ی تغییراتِ برنامه ذخیره شده‌اند';
+  $('#gridSaveBar')?.classList.toggle('save-bar--dirty', n > 0);
+  const btn = $('#gridSave');
+  if (btn && !btn.dataset.busy) btn.disabled = n === 0;
 }
 
 async function saveGrid() {
   if (!grid.dirty.size) { toast('تغییری برای ذخیره نیست.', 'info'); return; }
   const btn = $('#gridSave');
   btn.disabled = true;
+  btn.dataset.busy = '1';
   let done = 0;
   const errors = [];
   try {
-    for (const key of grid.dirty) {
+    for (const key of [...grid.dirty]) {
       const [d, p] = key.split('-').map(Number);
-      const cell = grid.cells[key] ?? { lessonId: null, subjectId: null, altSubjectId: null, hwSet: false };
-      const tdSel = document.querySelector(`#gridEditor select[aria-label="درس ${WEEK_DAY_NAMES[d]} زنگ ${faDigits(p)}"]`);
-      const tdAlt = document.querySelector(`#gridEditor select[aria-label="درس گردشی ${WEEK_DAY_NAMES[d]} زنگ ${faDigits(p)}"]`);
-      const newSubject = tdSel ? Number(tdSel.value) : null;
-      const newAlt = tdAlt && tdAlt.value ? Number(tdAlt.value) : null;
-      // ساعت‌ها دیگر از کلاینت فرستاده نمی‌شوند — سرور آنها را از جدول زنگ‌ها می‌گیرد
+      const cell = grid.saved[key] ?? { lessonId: null, subjectId: null, altSubjectId: null };
+      const td = document.querySelector(`#gridEditor td[data-key="${key}"]`);
+      const newSubject = Number(td?.querySelector('.grid-cell__select:not(.grid-cell__select--alt)')?.value) || null;
+      const newAlt = Number(td?.querySelector('.grid-cell__select--alt')?.value) || null;
+      // ساعت‌ها از کلاینت فرستاده نمی‌شوند — سرور آنها را از جدول زنگ‌ها می‌گیرد
       try {
         if (!newSubject) {
           // خالی‌کردن خانه
@@ -806,26 +894,27 @@ async function saveGrid() {
         }
         done += 1;
       } catch (err) {
-        errors.push(`${WEEK_DAY_NAMES[d]} زنگ ${faDigits(p)}: ${err.message}`);
+        errors.push(`${WEEK_DAY_NAMES[d]}، زنگِ ${faDigits(p)}: ${err.message}`);
       }
     }
     if (errors.length) {
-      toast(`ذخیره ${faDigits(done)} خانه؛ ${faDigits(errors.length)} خطا:\n${errors.join('\n')}`, 'error');
+      toast(`ذخیره‌ی ${faDigits(done)} خانه؛ ${faDigits(errors.length)} خانه ذخیره نشد:\n${errors.join('\n')}`, 'error', 9000);
     } else {
-      toast(`برنامه ذخیره شد (${faDigits(done)} خانه) ✅`, 'success');
+      toast(`برنامه ذخیره شد (${faDigits(done)} خانه).`, 'success');
     }
     await refreshAll();
   } finally {
-    btn.disabled = false;
+    delete btn.dataset.busy;
+    updateGridStatus();
   }
 }
 
-async function deleteLesson(lesson) {
-  const ok = await confirmDialog(`حذف «${lesson.subject_name} — ${WEEK_DAY_NAMES[lesson.day]} زنگ ${faDigits(lesson.period)}»؟ تکالیف آن هم حذف می‌شود.`);
+async function deleteLesson(lesson, label = lesson.subject_name) {
+  const ok = await confirmDialog(`«${label}» (${WEEK_DAY_NAMES[lesson.day]}، زنگِ ${faDigits(lesson.period)}) از برنامه حذف شود؟ تکلیف‌های آن هم حذف می‌شوند.`, 'حذفِ درس');
   if (!ok) return;
   try {
     await api(`/api/admin/lessons/${lesson.id}`, { method: 'DELETE' });
-    toast('درس حذف شد.', 'success');
+    toast('درس از برنامه حذف شد.', 'success');
     refreshAll();
   } catch (err) {
     toast(err.message, 'error');
@@ -837,47 +926,53 @@ function renderLessonsTab() {
   renderGrid();
   updateWeekNav();
   const weekNote = $('#hwWeekNote');
-  if (weekNote) weekNote.textContent = `${focusWeekLabel()} (${focusWeekRangeLabel()})`;
+  if (weekNote) weekNote.textContent = focusWeekLabel();
   const list = $('#lessonsList');
   list.textContent = '';
+  const todayISO = tehranTodayISO();
   let count = 0;
+  let hwCount = 0;
   for (let d = 0; d < 7; d++) {
-    const lessons = state.scheduleDays[d] || [];
+    const lessons = (state.scheduleDays[d] || []).slice().sort((a, b) => a.period - b.period);
+    if (!lessons.length) continue;
+    const hwDate = dateOfDayInFocus(d);
+    const j = jalaliOfISO(hwDate);
+    count += lessons.length;
+    const rows = el('div', { class: 'admin-list' });
     for (const lesson of lessons) {
-      count += 1;
-      const hwDate = dateOfDayInFocus(d);
       const hw = lesson.hwByDate?.[hwDate] ?? null;
-      const title = lesson.alt_subject_name
-        ? `${lesson.subject_name} + ${lesson.alt_subject_name} — ${WEEK_DAY_NAMES[lesson.day]}، زنگ ${faDigits(lesson.period)}`
-        : `${lesson.subject_name} — ${WEEK_DAY_NAMES[lesson.day]}، زنگ ${faDigits(lesson.period)}`;
-      const row = el('div', { class: 'admin-row' },
-        el('div', { class: 'admin-row__main' },
-          el('div', { class: 'admin-row__title' }, icon('calendar'), el('span', { text: title })),
-          el('div', { class: 'admin-row__sub' }, icon('clock'), el('span', { text: `${faDigits(lesson.start_time)}–${faDigits(lesson.end_time)} · ${hw ? `تکلیف: ${hw.title}` : 'بدون تکلیف'}` }))),
-        el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => openHwEditor(lesson, hwDate) }, icon('clipboard'), ' تکلیف'),
-        el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteLesson(lesson), 'aria-label': 'حذف درس', title: 'حذف درس' }, icon('x')),
-      );
-      list.append(row);
+      if (hw) hwCount += 1;
+      rows.append(lessonRow(lesson, hwDate, hw));
     }
+    list.append(el('div', { class: `list-group${hwDate < todayISO ? ' list-group--muted' : ''}` },
+      el('div', { class: 'list-group__head' },
+        icon('calendar'),
+        WEEK_DAY_NAMES[d],
+        el('span', { class: 'list-group__note', text: `${faDigits(j.jd)} ${JALALI_MONTHS[j.jm - 1]}${hwDate === todayISO ? ' · امروز' : ''}` }),
+        el('span', { class: 'list-group__count', text: `${faDigits(lessons.length)} درس` })),
+      rows));
   }
   if (!count) {
-    list.append(el('div', { class: 'empty-state', text: 'هنوز درسی ثبت نشده است؛ از جدول بالا برنامه هفتگی را بچینید!' }));
+    list.append(emptyState('calendar', 'هنوز درسی در برنامه نیست',
+      'از جدولِ «برنامه‌ی هفتگی» بالای همین صفحه، درسِ هر زنگ را انتخاب کنید و «ذخیره‌ی برنامه» را بزنید.'));
   }
+  setTag('gridCountTag', count ? `${faDigits(count)} درس در هفته` : '');
+  setTag('hwCountTag', count ? `${faDigits(hwCount)} تکلیف از ${faDigits(count)} درس` : '');
 }
 
 // ---------- ناوبری هفته (گرید و لیست تکالیف) ----------
 function updateWeekNav() {
   const label = $('#weekLabel');
   if (!label) return;
-  // کنار نامِ هفته، تاریخِ واقعی‌اش هم می‌آید: «هفته‌ی جاری · ۷ آذر تا ۱۳ آذر»
-  label.textContent = `${focusWeekLabel()} · ${focusWeekRangeLabel()}`;
-  const back = $('#weekPrev'), fwd = $('#weekNext'), today = $('#weekToday');
-  if (!back || !fwd || !today) return;
-  // «برو به هفته‌ی جاری» وقتی لازم است که هفته‌ی در حال مرور، هفته‌ی تقویمیِ
+  // نامِ هفته و بازه‌ی تاریخِ واقعی‌اش در دو سطر: «هفته‌ی جاری» / «۷ آذر تا ۱۳ آذر»
+  label.textContent = focusWeekLabel();
+  const dates = $('#weekDates');
+  if (dates) dates.textContent = focusWeekRangeLabel();
+  // «هفته‌ی جاری» وقتی لازم است که هفته‌ی در حال مرور، هفته‌ی تقویمیِ
   // امروز نباشد (مثلاً جمعه که پنل روی هفته‌ی درسیِ پیشِ رو باز می‌شود)
-  today.classList.toggle('hidden', viewSaturday() === calendarSaturday());
+  const today = $('#weekToday');
+  if (today) today.classList.toggle('hidden', viewSaturday() === calendarSaturday());
   renderWeekHint();
-  // روی هفته‌های خیلی دور (۲ ماه) قفل نمی‌کنیم — بازه‌ی مرئی API از ۳ هفته قبل تا ~۶ هفته بعد است
 }
 
 function setFocusWeek(sat) {
@@ -899,26 +994,28 @@ function renderWeekHint() {
   hint.classList.toggle('hidden', !(schoolOver && onCalendarWeek));
 }
 
-// نوارِ تاریخ در ادیتورِ تکلیف: تاریخِ واقعی + پرشِ ±۷ روز. تاریخِ گذشته با
-// ⚠️ قرمز مشخص می‌شود تا خطای «یک هفته عقب» (ثبتِ شنبه‌ی گذشته به‌جای شنبه‌ی
-// پیشِ رو — باگی که تکالیفِ جمعه را یک هفته عقب می‌انداخت) دیگر بی‌صدا نماند.
+// نوارِ تاریخ در ادیتورِ تکلیف: تاریخِ واقعی + پرشِ ±۷ روز. تاریخِ گذشته قرمز
+// مشخص می‌شود تا خطای «یک هفته عقب» (ثبتِ شنبه‌ی گذشته به‌جای شنبه‌ی پیشِ رو — باگی
+// که تکالیفِ جمعه را یک هفته عقب می‌انداخت) دیگر بی‌صدا نماند.
 function renderHwDateNote(hwDate) {
   const note = $('#hwDateNote');
   if (!note) return;
-  note.textContent = '';
-  note.classList.remove('hidden');
   const isPast = hwDate < tehranTodayISO();
   const dow = (new Date(hwDate + 'T00:00:00Z').getUTCDay() + 1) % 7; // شنبه=۰
   const j = jalaliOfISO(hwDate);
-  const line = el('p', {
-    class: 'field__hint' + (isPast ? ' hw-date-past' : ''),
-    text: `${isPast ? '⚠️ تاریخِ این تکلیف گذشته است: ' : '📅 تاریخِ تکلیف: '}${WEEK_DAY_NAMES[dow]} ${faDigits(j.jd)} ${JALALI_MONTHS[j.jm - 1]}${isPast ? ' — اگر برای هفته‌ی بعد است، «هفته‌ی بعد ↷» را بزنید.' : ''} `,
-  });
-  line.append(
-    el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => shiftHwDate(-7), text: '↶ هفته‌ی قبل' }),
-    el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => shiftHwDate(7), text: 'هفته‌ی بعد ↷' }),
-  );
-  note.append(line);
+  note.textContent = '';
+  note.className = `hw-date${isPast ? ' hw-date--past' : ''}`;
+  note.append(
+    el('span', { class: 'hw-date__icon' }, icon(isPast ? 'alert' : 'calendar')),
+    el('span', { class: 'hw-date__text' },
+      isPast ? 'تاریخِ این تکلیف گذشته است: ' : 'تاریخِ تکلیف: ',
+      el('b', { text: `${WEEK_DAY_NAMES[dow]} ${faDigits(j.jd)} ${JALALI_MONTHS[j.jm - 1]} ${faDigits(j.jy)}` }),
+      isPast ? ' — اگر تکلیف برای هفته‌ی بعد است، به هفته‌ی بعد بروید.' : ''),
+    el('span', { class: 'hw-date__actions' },
+      el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => shiftHwDate(-7) },
+        icon('chevron-right'), el('span', { text: 'هفته‌ی قبل' })),
+      el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => shiftHwDate(7) },
+        el('span', { text: 'هفته‌ی بعد' }), icon('chevron-left'))));
 }
 
 // پرشِ تاریخِ ادیتورِ باز ±۷ روز — روزِ هفته حفظ می‌شود (سرور هم تطابق روزِ
@@ -953,44 +1050,53 @@ function findLessonById(id) {
 }
 
 // ---------- homework editor ----------
+// ادیتورِ تکلیف: شیت بلافاصله باز می‌شود و متنِ کاملِ تکلیف (و پیوست‌ها) در پس‌زمینه خوانده می‌شود.
+// پاسخِ درخواستِ یک ادیتورِ قدیمی‌تر که در میانِ راه بسته شده باشد نادیده گرفته می‌شود.
 async function openHwEditor(lesson, hwDate = tehranTodayISO()) {
+  const seq = ++hwEditorSeq;
   state.hwLessonId = lesson.id;
   state.hwDate = hwDate;
   state.pendingUploads = [];
   const j = jalaliOfISO(hwDate);
-  $('#hwTitle').textContent = `تکلیف: ${subjectEmoji(lesson.subject_name)} ${lesson.subject_name} (${WEEK_DAY_NAMES[lesson.day]}، زنگ ${faDigits(lesson.period)} — ${faDigits(j.jd)} ${JALALI_MONTHS[j.jm - 1]} ${faDigits(j.jy)})`;
+  const sub = subjectOf(lesson.subject_id);
+  const cls = subjectClass(sub?.colorKey);
+  const chip = $('#hwChip');
+  if (chip) chip.className = `sheet__chip title-chip${cls ? ` ${cls}` : ''}`;
+  $('#hwTitle').textContent = `تکلیفِ ${lesson.subject_name}`;
+  $('#hwSub').textContent = `${WEEK_DAY_NAMES[lesson.day]}، زنگِ ${faDigits(lesson.period)} — ${faDigits(j.jd)} ${JALALI_MONTHS[j.jm - 1]} ${faDigits(j.jy)}`;
   renderHwDateNote(hwDate);
-  $('#hwTitleInput').value = '';
-  $('#hwDesc').value = '';
-  $('#hwPages').value = '';
-  $('#hwInstructions').value = '';
-  $('#hwNotes').value = '';
-
+  for (const id of ['hwTitleInput', 'hwDesc', 'hwPages', 'hwInstructions', 'hwNotes']) document.getElementById(id).value = '';
   renderPendingUploads();
   $('#hwExistingFiles').textContent = '';
-
-  const existing = lesson.hwByDate?.[hwDate] ?? null;
-  $('#hwDelete').classList.toggle('hidden', !existing);
-  if (existing) {
-    // fetch full homework — همان تاریخ
-    try {
-      const data = await api(`/api/lessons/${lesson.id}?date=${hwDate}`);
-      const hw = data.lesson.homework;
-      if (hw) {
-        $('#hwTitleInput').value = hw.title || '';
-        $('#hwDesc').value = hw.description || '';
-        $('#hwPages').value = hw.textbook_pages || '';
-        $('#hwInstructions').value = hw.instructions || '';
-        $('#hwNotes').value = hw.notes || '';
-
-      }
-      const files = data.lesson.attachments || [];
-      renderExistingFiles(files);
-    } catch (err) {
-      toast(err.message, 'error');
-    }
-  }
+  $('#hwDelete').classList.add('hidden');
+  // تا وقتی متنِ تکلیف از سرور نیامده، بستنِ شیت بدونِ پرسش است
+  state.hwLoaded = null;
   openOverlay($('#hwOverlay'));
+
+  // متنِ کامل و پیوست‌ها فقط از جزئیاتِ درس می‌آیند (فهرستِ برنامه خلاصه است)
+  const submit = $('#hwSubmit');
+  submit.disabled = true;
+  $('#hwExistingFiles').append(el('p', { class: 'admin-note', text: 'در حال خواندنِ تکلیف…' }));
+  try {
+    const data = await api(`/api/lessons/${lesson.id}?date=${hwDate}`);
+    if (seq !== hwEditorSeq) return;
+    const hw = data.lesson?.homework ?? null;
+    $('#hwTitleInput').value = hw?.title || '';
+    $('#hwDesc').value = hw?.description || '';
+    $('#hwPages').value = hw?.textbook_pages || '';
+    $('#hwInstructions').value = hw?.instructions || '';
+    $('#hwNotes').value = hw?.notes || '';
+    $('#hwDelete').classList.toggle('hidden', !hw);
+    renderExistingFiles(data.lesson?.attachments || []);
+    // «پایه‌ی» تشخیصِ تغییر: اگر مدیر متنی را عوض کرد یا پیوستی افزود، بستن با تأیید است
+    state.hwLoaded = hwTextValues();
+  } catch (err) {
+    if (seq !== hwEditorSeq) return;
+    toast(err.message, 'error');
+    closeOverlay($('#hwOverlay'));
+  } finally {
+    if (seq === hwEditorSeq) submit.disabled = false;
+  }
 }
 
 // فیلدهای تاریخ/ساعت شمسی (جایگزین datetime-local میلادی)
@@ -1000,50 +1106,31 @@ taskDueField.setDefault(); // فرم خالی: پیش‌فرضِ مفید (فر�
 function renderExistingFiles(files) {
   const list = $('#hwExistingFiles');
   list.textContent = '';
+  if (!files.length) {
+    list.append(el('p', { class: 'field__hint' }, icon('paperclip'), 'هنوز پیوستی برای این تکلیف ثبت نشده است.'));
+    return;
+  }
   for (const f of files) {
-    const isLink = !!f.url;
-    list.append(el('div', { class: 'admin-row' },
-      icon(isLink ? 'link' : 'paperclip'),
-      el('div', { class: 'admin-row__main' },
-        isLink
-          ? el('div', { class: 'admin-row__title' }, el('a', { href: f.url, target: '_blank', rel: 'noopener', text: f.filename, dir: 'ltr' }))
-          : el('div', { class: 'admin-row__title', text: f.filename }),
-        el('div', { class: 'admin-row__sub', text: isLink ? 'لینک بیرونی' : f.telegram_file_id ? `☁️ تلگرام · ${formatSizeFa(f.size)}` : `${formatSizeFa(f.size)} · دیتابیس` })),
-      el('button', {
-        class: 'btn btn--danger btn--sm', type: 'button', 'aria-label': 'حذف', title: 'حذف',
-        onclick: async () => {
-          const ok = await confirmDialog(`حذف پیوست «${f.filename}»؟`);
-          if (!ok) return;
-          try {
-            await api(`/api/admin/attachments/${f.id}`, { method: 'DELETE' });
-            toast('پیوست حذف شد.', 'success');
-            f.deleted = true;
-            f.el?.remove();
-            renderExistingFiles(files.filter((x) => !x.deleted));
-          } catch (err) { toast(err.message, 'error'); }
-        },
-      }, icon('x'))));
+    list.append(fileRow(f, (x) => renderExistingFiles(files.filter((y) => y !== x))));
   }
 }
 
 function renderPendingUploads() {
-  const row = $('#hwUploadRow');
-  row.textContent = '';
-  for (const [i, file] of state.pendingUploads.entries()) {
-    row.append(el('span', { class: 'file-chip' },
-      el('span', { text: file.name }),
-      el('button', {
-        class: 'file-chip__x', type: 'button', text: '×', 'aria-label': `حذف ${file.name}`,
-        onclick: () => { state.pendingUploads.splice(i, 1); renderPendingUploads(); },
-      })));
-  }
+  renderFileChips($('#hwUploadRow'), state.pendingUploads, (i) => {
+    state.pendingUploads.splice(i, 1);
+    renderPendingUploads();
+  });
 }
 
 
 async function submitHomework(e) {
   e.preventDefault();
   const title = $('#hwTitleInput').value.trim();
-  if (!title) { toast('عنوان تکلیف الزامی است.', 'error'); return; }
+  if (title.length < 2) {
+    toast('عنوانِ تکلیف را بنویسید (دستِ کم ۲ نویسه).', 'error');
+    $('#hwTitleInput').focus();
+    return;
+  }
   const payload = {
     title,
     hwDate: state.hwDate,
@@ -1052,20 +1139,22 @@ async function submitHomework(e) {
     instructions: $('#hwInstructions').value.trim(),
     notes: $('#hwNotes').value.trim(),
   };
-  try {
-    const res = await api(`/api/admin/lessons/${state.hwLessonId}/homework`, { method: 'PUT', body: payload });
-    // آپلود پیوست‌ها با نوار پیشرفت
-    const uploaded = await uploadFilesWithProgress(state.pendingUploads.splice(0), 'homework', res.id);
-    toast(uploaded ? `تکلیف و ${faDigits(uploaded)} پیوست ذخیره شد ✅` : 'تکلیف ذخیره شد ✅', 'success');
-    closeOverlay($('#hwOverlay'));
-    refreshAll();
-  } catch (err) {
-    toast(err.message, 'error');
-  }
+  await withBusy($('#hwSubmit'), async () => {
+    try {
+      const res = await api(`/api/admin/lessons/${state.hwLessonId}/homework`, { method: 'PUT', body: payload });
+      // آپلود پیوست‌ها با نوار پیشرفت
+      const uploaded = await uploadFilesWithProgress(state.pendingUploads.splice(0), 'homework', res.id);
+      toast(uploaded ? `تکلیف و ${faDigits(uploaded)} پیوست ذخیره شد.` : 'تکلیف ذخیره شد.', 'success');
+      closeOverlay($('#hwOverlay'));
+      await refreshAll();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
 }
 
 async function deleteHomework() {
-  const ok = await confirmDialog('حذف کامل تکلیف این درس (به‌همراه پیوست‌ها)؟');
+  const ok = await confirmDialog('تکلیفِ این درس در این تاریخ (به‌همراهِ پیوست‌هایش) حذف شود؟', 'حذفِ تکلیف');
   if (!ok) return;
   try {
     await api(`/api/admin/lessons/${state.hwLessonId}/homework`, { method: 'DELETE', body: { hwDate: state.hwDate } });
@@ -1080,175 +1169,221 @@ async function deleteHomework() {
 // ---------- tasks tab ----------
 async function submitTask(e) {
   e.preventDefault();
-  const id = $('#taskId').value;
-  const subjectId = $('#taskSubject').value;
   const payload = {
     kind: $('#taskKind').value,
     title: $('#taskTitle').value.trim(),
-    subjectId: subjectId ? Number(subjectId) : null,
+    subjectId: $('#taskSubject').value ? Number($('#taskSubject').value) : null,
     description: $('#taskDesc').value.trim(),
     dueAt: taskDueField.getISO(),
     priority: $('#taskPriority').value,
   };
-  if (!payload.dueAt) { toast('مهلت الزامی است.', 'error'); return; }
-  try {
-    if (id) {
-      await api(`/api/admin/tasks/${id}`, { method: 'PUT', body: payload });
-      toast('مهلت به‌روزرسانی شد ✅', 'success');
-    } else {
-      const res = await api('/api/admin/tasks', { method: 'POST', body: payload });
-      // attach pending file if any
-      const file = state.taskFile;
-      if (file) {
-        state.taskFile = null;
-        await uploadFilesWithProgress([file], 'task', res.id);
-      }
-      toast('مهلت جدید ایجاد شد ✅', 'success');
-    }
-    resetTaskForm();
-    refreshAll();
-  } catch (err) {
-    toast(err.message, 'error');
+  if (payload.title.length < 2) {
+    toast('عنوانِ مهلت را بنویسید (دستِ کم ۲ نویسه).', 'error');
+    $('#taskTitle').focus();
+    return;
   }
+  if (!payload.dueAt) {
+    toast('تاریخ و ساعتِ مهلت را انتخاب کنید.', 'error');
+    return;
+  }
+  const id = $('#taskId').value;
+  await withBusy($('#taskSubmit'), async () => {
+    try {
+      if (id) {
+        await api(`/api/admin/tasks/${id}`, { method: 'PUT', body: payload });
+        toast('مهلت به‌روزرسانی شد.', 'success');
+      } else {
+        await api('/api/admin/tasks', { method: 'POST', body: payload });
+        toast('مهلتِ جدید ثبت شد.', 'success');
+      }
+      resetTaskForm();
+      refreshAll();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
 }
 
 function resetTaskForm() {
   $('#taskId').value = '';
+  $('#taskKind').value = 'research';
+  syncChoiceGroup('taskKindOpt', 'taskKind');
+  $('#taskPriority').value = 'normal';
+  syncChoiceGroup('taskPriorityOpt', 'taskPriority');
   $('#taskTitle').value = '';
   $('#taskDesc').value = '';
+  $('#taskSubject').value = '';
   taskDueField.setDefault(); // پیش‌فرض: فردا ساعت ۰۸:۰۰
-  $('#taskPriority').value = 'normal';
-  $('#taskSubmit').textContent = 'ذخیره';
-  state.taskFile = null;
+  $('#taskSubmitText').textContent = 'ثبتِ مهلت';
+  $('#taskFormTitle').textContent = 'مهلتِ جدید';
+  setFormChip('taskFormChip', 'plus');
 }
 
 function editTask(task) {
+  // ویرایش از هر کجا (هیرو، تقویم) که شروع شود، فرمِ مهلت‌ها دیده می‌شود
+  switchTab('tasks');
   $('#taskId').value = task.id;
-  $('#taskKind').value = task.kind;
-  $('#taskTitle').value = task.title;
-  $('#taskDesc').value = task.description;
-  $('#taskSubject').value = task.subject_id ?? '';
-  taskDueField.setISO(task.due_at);
-  $('#taskPriority').value = task.priority;
-  $('#taskSubmit').textContent = 'به‌روزرسانی';
-  $('#taskForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  $('#taskKind').value = task.kind || 'research';
+  syncChoiceGroup('taskKindOpt', 'taskKind');
+  $('#taskPriority').value = task.priority || 'normal';
+  syncChoiceGroup('taskPriorityOpt', 'taskPriority');
+  $('#taskTitle').value = task.title ?? '';
+  $('#taskDesc').value = task.description ?? '';
+  if (task.due_at) taskDueField.setISO(task.due_at);
+  // درسِ این مهلت اگر دیگر در فهرست نیست، گزینه‌ای موقت می‌گیرد تا انتخاب پاک نشود
+  const subj = $('#taskSubject');
+  if (task.subject_id != null && ![...subj.options].some((o) => o.value === String(task.subject_id))) {
+    subj.append(el('option', { value: String(task.subject_id), text: `${task.subject_name || 'درس'} (از فهرستِ درس‌ها حذف شده)` }));
+  }
+  subj.value = task.subject_id == null ? '' : String(task.subject_id);
+  $('#taskSubmitText').textContent = 'به‌روزرسانیِ مهلت';
+  $('#taskFormTitle').textContent = 'ویرایشِ مهلت';
+  setFormChip('taskFormChip', 'edit');
+  scrollToUnderTabs($('#taskForm'));
+  $('#taskTitle').focus({ preventScroll: true });
 }
 
 async function deleteTask(task) {
-  const ok = await confirmDialog(`حذف «${task.title}»؟`);
+  const ok = await confirmDialog(`مهلتِ «${task.title}» حذف شود؟`, 'حذفِ مهلت');
   if (!ok) return;
   try {
     await api(`/api/admin/tasks/${task.id}`, { method: 'DELETE' });
-    toast('حذف شد.', 'success');
+    toast('مهلت حذف شد.', 'success');
+    if (String($('#taskId').value) === String(task.id)) resetTaskForm();
     refreshAll();
   } catch (err) { toast(err.message, 'error'); }
 }
 
-async function archiveTask(task) {
-  try {
-    await api(`/api/admin/tasks/${task.id}/archive`, { method: 'POST' });
-    toast(task.archived ? 'از آرشیو خارج شد.' : 'بایگانی شد.', 'success');
-    refreshAll();
-  } catch (err) { toast(err.message, 'error'); }
+async function archiveTask(task, btn) {
+  await withBusy(btn, async () => {
+    try {
+      await api(`/api/admin/tasks/${task.id}/archive`, { method: 'POST' });
+      toast(task.archived ? 'مهلت از آرشیو برگشت و دوباره برای دانش‌آموزان نمایش داده می‌شود.' : 'مهلت بایگانی شد و از فهرستِ دانش‌آموزان برداشته شد.', 'success');
+      refreshAll();
+    } catch (err) { toast(err.message, 'error'); }
+  });
 }
 
+// فهرستِ مهلت‌ها به سه گروهِ زمانی + گروهِ جمع‌شونده‌ی گذشته‌ها
 function renderTasksTab() {
   const list = $('#tasksList');
   list.textContent = '';
-  const all = [...state.tasks.active, ...state.tasks.expired];
+  const all = allTasks();
   if (!all.length) {
-    list.append(el('div', { class: 'empty-state', text: 'هنوز مهلتی ثبت نشده است.' }));
+    list.append(emptyState('hourglass', 'هنوز مهلتی ثبت نشده است',
+      'از فرمِ «مهلتِ جدید»، اولین امتحان، آزمونک یا تحویل را با تاریخِ شمسی ثبت کنید.'));
+    setTag('tasksTag', '');
     return;
   }
-  for (const t of all) {
-    const cd = countdown(t.due_at);
-    const row = el('div', { class: 'admin-row', style: t.archived ? 'opacity:.6;' : '' },
-      el('div', { class: 'admin-row__main' },
-        el('div', { class: 'admin-row__title' }, icon('hourglass'), el('span', { text: `${t.title}${t.archived ? ' (بایگانی)' : ''}` })),
-        el('div', { class: 'admin-row__sub' }, icon('clock'), el('span', { text: `${t.subject_name ? t.subject_name + ' · ' : ''}${formatJalaliDateTime(t.due_at)} · ${cd.text}` }))),
-      el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => editTask(t), 'aria-label': 'ویرایش مهلت', title: 'ویرایش' }, icon('edit')),
-      el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => archiveTask(t), 'aria-label': t.archived ? 'از حالت بایگانی خارج کن' : 'بایگانی', title: t.archived ? 'بازگردانی' : 'بایگانی' }, icon(t.archived ? 'download' : 'archive')),
-      el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteTask(t), 'aria-label': 'حذف مهلت', title: 'حذف' }, icon('x')),
-    );
-    list.append(row);
+  const upcoming = all.filter((t) => !isPastTask(t)).sort((a, b) => a.due_at.localeCompare(b.due_at));
+  const past = all.filter(isPastTask);
+  const groups = [
+    ['today', 'alert', 'امروز'],
+    ['tomorrow', 'sun', 'فردا'],
+    ['later', 'calendar', 'روزهای آینده'],
+  ];
+  for (const [g, ico, label] of groups) {
+    const items = upcoming.filter((t) => {
+      const s = countdown(t.due_at).state;
+      return g === 'later' ? (s !== 'today' && s !== 'tomorrow') : s === g;
+    });
+    if (!items.length) continue;
+    list.append(el('div', { class: 'list-group' },
+      el('div', { class: 'list-group__head' }, icon(ico), label, el('span', { class: 'list-group__count', text: faDigits(items.length) })),
+      el('div', { class: 'admin-list' }, ...items.map(taskRow))));
   }
+  if (!upcoming.length) {
+    list.append(el('p', { class: 'admin-note', text: 'مهلتِ فعالی برای روزهای پیشِ رو نیست؛ مواردِ گذشته در پایین جمع شده‌اند.' }));
+  }
+  if (past.length) {
+    list.append(el('details', { class: 'fold' },
+      el('summary', {}, icon('archive'), `گذشته و بایگانی‌شده (${faDigits(past.length)})`, icon('chevron-down', 'fold__chev')),
+      el('div', { class: 'fold__body admin-list' }, ...past.map(taskRow))));
+  }
+  setTag('tasksTag', `${faDigits(state.tasks.active.length)} مهلتِ فعال`);
 }
 
-// ---------- API keys tab (کلیدهای بیرونی: ربات تلگرام و…) ----------
+// برچسبِ فارسیِ حوزه‌های دسترسیِ کلید
 const API_SCOPE_FA = { read: 'فقط خواندن', write: 'نوشتن' };
 
+// ---------- API keys tab (کلیدهای بیرونی: ربات تلگرام و…) ----------
+// فهرستِ کلیدها سه حالت دارد: در حال خواندن، خطا (با دکمه‌ی تلاشِ دوباره) و فهرستِ واقعی
 function renderApiKeysTab() {
   const list = $('#apiKeysList');
+  if (!list) return;
   list.textContent = '';
-  if (!state.apiKeys?.length) {
-    list.append(el('p', { class: 'admin-note', text: 'هنوز کلیدی ساخته نشده است. برای وصل‌کردن ربات یا برنامه‌ی دیگر، بالای همین تب کلید بسازید.' }));
+  const keys = state.apiKeys;
+  if (!keys) {
+    if (state.apiKeysError) {
+      list.append(emptyState('alert', 'فهرستِ کلیدها خوانده نشد', state.apiKeysError,
+        el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => refreshApiKeys().catch(() => {}) },
+          icon('refresh'), el('span', { text: 'تلاشِ دوباره' }))));
+    } else {
+      list.append(el('p', { class: 'admin-note', text: 'در حال خواندنِ کلیدها…' }));
+    }
+    setTag('apiKeysTag', '');
     return;
   }
-  for (const k of state.apiKeys) {
-    const scopeFa = k.scopes.map((s) => API_SCOPE_FA[s] ?? s).join(' + ');
-    const sub = [
-      `شناسه: ${faDigits(k.id)} · ${k.key_prefix}… · ${scopeFa}`,
-      k.requests ? `مصرف: ${faDigits(k.requests)} درخواست${k.last_used_at ? ' (آخرین: ' + formatJalaliDateTime(k.last_used_at) + ')' : ''}` : 'هنوز استفاده نشده',
-    ].filter(Boolean).join(' · ');
-    list.append(el('div', { class: 'admin-row', style: k.active ? '' : 'opacity:.55;' },
-      el('div', { class: 'admin-row__main' },
-        el('div', { class: 'admin-row__title', text: k.label + (k.active ? '' : ' (از کار افتاده)') }),
-        el('div', { class: 'admin-row__sub', text: sub })),
-      el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => toggleApiKey(k), text: k.active ? '⏸️' : '▶️', title: k.active ? 'از کار انداختن' : 'فعال‌کردن' }),
-      el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteApiKey(k), title: 'حذف کلید', 'aria-label': 'حذف کلید' }, icon('x')),
-    ));
+  // فهرستِ قبلی هست ولی بازخوانی شکست خورده: همان می‌ماند و فقط یک یادآوری بالایش می‌آید
+  if (state.apiKeysError) {
+    list.append(el('p', { class: 'admin-note', text: `فهرست تازه نشد: ${state.apiKeysError}` }));
   }
+  if (!keys.length) {
+    list.append(emptyState('key', 'هنوز کلیدی ساخته نشده است',
+      'برای وصل‌کردنِ ربات یا برنامه‌ی بیرونی، از فرمِ «ساختِ کلیدِ جدید» بالای همین تب یک کلید بسازید.'));
+    setTag('apiKeysTag', '');
+    return;
+  }
+  const activeN = keys.filter((k) => k.active).length;
+  list.append(...keys.map(apiKeyRow));
+  setTag('apiKeysTag', `${faDigits(activeN)} از ${faDigits(keys.length)} فعال`);
 }
 
 async function refreshApiKeys() {
   try {
     const res = await api('/api/v1/keys');
     state.apiKeys = res.keys ?? [];
-  } catch { state.apiKeys = []; }
+    state.apiKeysError = null;
+  } catch (err) {
+    // فهرستِ قبلی (اگر هست) می‌ماند تا یک خطِ شبکه، فهرستِ کلیدها «خالی» نشان ندهد
+    state.apiKeysError = err.message;
+  }
   renderApiKeysTab();
 }
 
 async function submitApiKeyForm(e) {
   e.preventDefault();
   const label = $('#apiKeyLabel').value.trim();
-  if (!label) { toast('نام کلید را بنویسید.', 'error'); return; }
-  const scopes = $('#apiKeyScopes').value.split(',');
-  try {
-    const res = await api('/api/v1/keys', { method: 'POST', body: { label, scopes } });
-    $('#apiKeyLabel').value = '';
-    const box = $('#apiKeyNew');
-    box.classList.remove('hidden');
-    box.textContent = '';
-    // کلید خام فقط همین یک‌بار نشان داده می‌شود — بعدش فقط هش در دیتابیس است
-    const input = el('input', { class: 'input', dir: 'ltr', readonly: '', value: res.key, style: 'font-family:monospace;font-size:12px;' });
-    input.onclick = () => input.select();
-    box.append(
-      el('p', { class: 'admin-note', text: '🎉 کلید ساخته شد! همین یک‌بار نمایش داده می‌شود — کپی‌اش کنید:' }),
-      input,
-      el('div', { class: 'btn-row' },
-        el('button', { class: 'btn btn--primary btn--sm', type: 'button', text: '📋 کپی', onclick: async () => {
-          try { await navigator.clipboard.writeText(res.key); toast('کلید کپی شد ✅', 'success'); }
-          catch { input.select(); document.execCommand('copy'); toast('کپی شد (قدیمی) ✅', 'success'); }
-        } }),
-        el('button', { class: 'btn btn--ghost btn--sm', type: 'button', text: 'بستن', onclick: () => { box.classList.add('hidden'); box.textContent = ''; } })),
-    );
-    toast('کلید API ساخته شد ✅', 'success');
-    await refreshApiKeys();
-  } catch (err2) {
-    toast(err2.message, 'error');
+  if (label.length < 2) {
+    toast('نامِ کلید را بنویسید (دستِ کم ۲ نویسه).', 'error');
+    $('#apiKeyLabel').focus();
+    return;
   }
+  const scopes = $('#apiKeyScopes').value.split(',');
+  await withBusy(e.currentTarget.querySelector('button[type="submit"]'), async () => {
+    try {
+      const res = await api('/api/v1/keys', { method: 'POST', body: { label, scopes } });
+      $('#apiKeyLabel').value = '';
+      showNewApiKey(res.key);
+      toast('کلیدِ API ساخته شد.', 'success');
+      await refreshApiKeys();
+    } catch (err) { toast(err.message, 'error'); }
+  });
 }
 
-async function toggleApiKey(k) {
-  try {
-    await api(`/api/v1/keys/${k.id}/toggle`, { method: 'POST' });
-    await refreshApiKeys();
-  } catch (err) { toast(err.message, 'error'); }
+async function toggleApiKey(k, btn) {
+  await withBusy(btn, async () => {
+    try {
+      await api(`/api/v1/keys/${k.id}/toggle`, { method: 'POST' });
+      toast(k.active ? `کلیدِ «${k.label}» از کار افتاد؛ برنامه‌ای که با آن وصل شده دیگر دسترسی ندارد.` : `کلیدِ «${k.label}» دوباره فعال شد.`, 'success');
+      await refreshApiKeys();
+    } catch (err) { toast(err.message, 'error'); }
+  });
 }
 
 async function deleteApiKey(k) {
-  const okDel = await confirmDialog(`کلید «${k.label}» حذف شود؟ برنامه‌ای که با آن وصل شده از کار می‌افتد.`);
-  if (!okDel) return;
+  const ok = await confirmDialog(`کلیدِ «${k.label}» حذف شود؟ برنامه‌ای که با آن وصل شده از کار می‌افتد.`, 'حذفِ کلید');
+  if (!ok) return;
   try {
     await api(`/api/v1/keys/${k.id}`, { method: 'DELETE' });
     toast('کلید حذف شد.', 'success');
@@ -1265,22 +1400,29 @@ async function submitAnn(e) {
     body: $('#annBody').value.trim(),
     pinned: $('#annPinned').checked,
   };
-  try {
-    if (id) {
-      await api(`/api/admin/announcements/${id}`, { method: 'PUT', body: payload });
-      toast('اطلاعیه به‌روزرسانی شد ✅', 'success');
-    } else {
-      const res = await api('/api/admin/announcements', { method: 'POST', body: payload });
-      const file = state.annFile;
-      if (file) {
-        state.annFile = null;
-        await uploadFilesWithProgress([file], 'announcement', res.id);
+  if (payload.title.length < 2) {
+    toast('عنوانِ اطلاعیه را بنویسید (دستِ کم ۲ نویسه).', 'error');
+    $('#annTitle').focus();
+    return;
+  }
+  if (payload.body.length < 2) {
+    toast('متنِ اطلاعیه را بنویسید (دستِ کم ۲ نویسه).', 'error');
+    $('#annBody').focus();
+    return;
+  }
+  await withBusy($('#annSubmit'), async () => {
+    try {
+      if (id) {
+        await api(`/api/admin/announcements/${id}`, { method: 'PUT', body: payload });
+        toast('اطلاعیه به‌روزرسانی شد.', 'success');
+      } else {
+        await api('/api/admin/announcements', { method: 'POST', body: payload });
+        toast('اطلاعیه برای کلاس منتشر شد.', 'success');
       }
-      toast('اطلاعیه منتشر شد ✅', 'success');
-    }
-    resetAnnForm();
-    refreshAll();
-  } catch (err) { toast(err.message, 'error'); }
+      resetAnnForm();
+      refreshAll();
+    } catch (err) { toast(err.message, 'error'); }
+  });
 }
 
 function resetAnnForm() {
@@ -1288,62 +1430,65 @@ function resetAnnForm() {
   $('#annTitle').value = '';
   $('#annBody').value = '';
   $('#annPinned').checked = false;
-  $('#annSubmit').textContent = 'انتشار';
+  $('#annSubmitText').textContent = 'انتشار';
+  $('#annFormTitle').textContent = 'اطلاعیه‌ی جدید';
+  setFormChip('annFormChip', 'plus');
 }
 
 function editAnn(ann) {
-  $('#annId').value = ann.id;
-  $('#annTitle').value = ann.title;
-  $('#annBody').value = ann.body;
-  $('#annPinned').checked = ann.pinned;
-  $('#annSubmit').textContent = 'به‌روزرسانی';
-  $('#annForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  switchTab('announcements');
+  $('#annId').value = String(ann.id);
+  $('#annTitle').value = ann.title ?? '';
+  $('#annBody').value = ann.body ?? '';
+  $('#annPinned').checked = Boolean(ann.pinned);
+  $('#annSubmitText').textContent = 'به‌روزرسانیِ اطلاعیه';
+  $('#annFormTitle').textContent = 'ویرایشِ اطلاعیه';
+  setFormChip('annFormChip', 'edit');
+  scrollToUnderTabs($('#annForm'));
+  $('#annTitle').focus({ preventScroll: true });
 }
 
 async function deleteAnn(ann) {
-  const ok = await confirmDialog(`حذف اطلاعیه «${ann.title}»؟`);
+  const ok = await confirmDialog(`اطلاعیه‌ی «${ann.title}» حذف شود؟ دانش‌آموزان دیگر آن را نمی‌بینند.`, 'حذفِ اطلاعیه');
   if (!ok) return;
   try {
     await api(`/api/admin/announcements/${ann.id}`, { method: 'DELETE' });
-    toast('حذف شد.', 'success');
+    toast('اطلاعیه حذف شد.', 'success');
+    if ($('#annId').value === String(ann.id)) resetAnnForm();
     refreshAll();
   } catch (err) { toast(err.message, 'error'); }
 }
 
 function renderAnnsTab() {
   const list = $('#annsList');
+  if (!list) return;
   list.textContent = '';
-  if (!state.announcements.length) {
-    list.append(el('div', { class: 'empty-state', text: 'هنوز اطلاعیه‌ای منتشر نشده است.' }));
+  const anns = state.announcements;
+  if (!anns.length) {
+    list.append(emptyState('megaphone', 'هنوز اطلاعیه‌ای منتشر نشده است',
+      'از فرمِ بالای همین تب، اولین اطلاعیه را بنویسید و منتشر کنید.'));
+    setTag('annsTag', '');
     return;
   }
-  for (const a of state.announcements) {
-    const row = el('div', { class: 'admin-row' },
-      el('div', { class: 'admin-row__main' },
-        el('div', { class: 'admin-row__title' }, icon('megaphone'), a.pinned ? icon('bookmark') : null, el('span', { text: a.title })),
-        el('div', { class: 'admin-row__sub' }, icon('clock'), el('span', { text: `${formatJalaliDateTime(a.published_at)}${a.attachment_count ? ` · ${faDigits(a.attachment_count)} پیوست` : ''}` }))),
-      el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => editAnn(a), 'aria-label': 'ویرایش اطلاعیه', title: 'ویرایش' }, icon('edit')),
-      el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteAnn(a), 'aria-label': 'حذف اطلاعیه', title: 'حذف' }, icon('x')),
-    );
-    list.append(row);
-  }
+  list.append(...anns.map(annRow));
+  const pinnedN = anns.filter((a) => a.pinned).length;
+  setTag('annsTag', `${faDigits(anns.length)} اطلاعیه${pinnedN ? ` · ${faDigits(pinnedN)} سنجاق‌شده` : ''}`);
 }
 
 // ---------- handouts tab ----------
 function renderHandoutsTab() {
   const list = $('#handoutsList');
+  if (!list) return;
   list.textContent = '';
-  if (!state.handouts.length) {
-    list.append(el('div', { class: 'empty-state', text: 'هنوز جزوه یا تمرینی بارگذاری نشده است.' }));
-    return;
-  }
-  for (const h of state.handouts) {
-    list.append(el('div', { class: 'admin-row' },
-      el('div', { class: 'admin-row__main' },
-        el('div', { class: 'admin-row__title' }, icon('book'), el('span', { text: h.subject_name ? `${h.title} — ${h.subject_name}` : h.title })),
-        el('div', { class: 'admin-row__sub' }, icon('clock'), el('span', { text: `${formatJalaliDateTime(h.updated_at)}${h.attachment_count ? ` · ${faDigits(h.attachment_count)} فایل` : ''}` }))),
-      el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => editHandout(h), 'aria-label': 'ویرایش جزوه', title: 'ویرایش' }, icon('edit')),
-      el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteHandout(h), 'aria-label': 'حذف جزوه', title: 'حذف' }, icon('x'))));
+  const hs = state.handouts;
+  if (!hs.length) {
+    list.append(emptyState('book', 'هنوز جزوه یا تمرینی بارگذاری نشده است',
+      'از فرمِ بالای همین تب، فایلِ جزوه را همراهِ یک عنوان اضافه کنید؛ دانش‌آموزان آن را در بخشِ جزوه‌ها می‌بینند.'));
+    setTag('handoutsTag', '');
+  } else {
+    list.append(...hs.map(handoutRow));
+    const files = hs.reduce((n, h) => n + (h.attachment_count || 0), 0);
+    setTag('handoutsTag', `${faDigits(hs.length)} جزوه · ${faDigits(files)} فایل`);
   }
   fillHandoutSubjectOptions();
 }
@@ -1360,41 +1505,29 @@ function fillHandoutSubjectOptions() {
 }
 
 function renderHandoutPending() {
-  const row = $('#handoutUploadRow');
-  row.textContent = '';
-  for (const [i, file] of state.pendingHandoutFiles.entries()) {
-    row.append(el('span', { class: 'file-chip' },
-      el('span', { class: 'file-chip__name' }, icon('paperclip'), el('span', { text: file.name })),
-      el('button', {
-        class: 'file-chip__x', type: 'button', text: '×', 'aria-label': `حذف ${file.name}`,
-        onclick: () => { state.pendingHandoutFiles.splice(i, 1); renderHandoutPending(); },
-      })));
-  }
+  renderFileChips($('#handoutUploadRow'), state.pendingHandoutFiles, (i) => {
+    state.pendingHandoutFiles.splice(i, 1);
+    renderHandoutPending();
+  });
 }
 
+// فایل‌های موجودِ جزوه‌ی در حالِ ویرایش؛ با حذفِ هر فایل، فهرستِ جزوه‌ها هم تازه می‌شود
 function renderHandoutExisting(files) {
   const list = $('#handoutExistingFiles');
+  if (!list) return;
   list.textContent = '';
+  if (!files.length) {
+    list.append(el('p', { class: 'field__hint' }, icon('paperclip'), 'هنوز فایلی برای این جزوه بارگذاری نشده است.'));
+    return;
+  }
   for (const f of files) {
-    list.append(el('div', { class: 'admin-row' },
-      icon('paperclip'),
-      el('div', { class: 'admin-row__main' },
-        el('a', { class: 'admin-row__title', href: `${window.__API_BASE__ ?? API_BASE}/api/attachments/${f.id}`, download: f.filename, text: f.filename, style: 'color:inherit;text-decoration:none;' }),
-        el('div', { class: 'admin-row__sub', text: f.telegram_file_id ? `☁️ تلگرام · ${formatSizeFa(f.size)}` : `${formatSizeFa(f.size)} · دیتابیس` })),
-      el('button', {
-        class: 'btn btn--danger btn--sm', type: 'button', 'aria-label': 'حذف', title: 'حذف',
-        onclick: async () => {
-          const ok = await confirmDialog(`حذف فایل «${f.filename}»؟`);
-          if (!ok) return;
-          try {
-            await api(`/api/admin/attachments/${f.id}`, { method: 'DELETE' });
-            toast('فایل حذف شد.', 'success');
-            renderHandoutExisting(files.filter((x) => x.id !== f.id));
-            const h = state.handouts.find((x) => x.id === Number($('#handoutId').value));
-            if (h) { h.attachments = h.attachments.filter((x) => x.id !== f.id); h.attachment_count = h.attachments.length; renderHandoutsTab(); }
-          } catch (err) { toast(err.message, 'error'); }
-        },
-      }, icon('x'))));
+    list.append(fileRow(f, (x) => {
+      const rest = files.filter((y) => y !== x);
+      renderHandoutExisting(rest);
+      const h = state.handouts.find((y) => y.id === Number($('#handoutId').value));
+      if (h) { h.attachments = rest; h.attachment_count = rest.length; }
+      renderHandoutsTab();
+    }));
   }
 }
 
@@ -1403,58 +1536,75 @@ function resetHandoutForm() {
   $('#handoutTitle').value = '';
   $('#handoutDesc').value = '';
   $('#handoutSubject').value = '';
-  $('#handoutFormTitle').textContent = '➕ افزودن جزوه/تمرین';
+  $('#handoutFormTitle').textContent = 'جزوه‌ی جدید';
+  $('#handoutSubmitText').textContent = 'ذخیره‌ی جزوه';
+  setFormChip('handoutFormChip', 'plus');
   state.pendingHandoutFiles.splice(0);
   renderHandoutPending();
   $('#handoutExistingFiles').textContent = '';
 }
 
 function editHandout(h) {
+  // ویرایش از فهرست: اول تب مطمئن باز می‌شود، بعد فرم پر می‌شود
+  switchTab('handouts');
   $('#handoutId').value = String(h.id);
-  $('#handoutTitle').value = h.title;
+  $('#handoutTitle').value = h.title ?? '';
   $('#handoutDesc').value = h.description || '';
-  $('#handoutSubject').value = h.subject_id ? String(h.subject_id) : '';
-  $('#handoutFormTitle').textContent = `ویرایش: ${h.title}`;
+  const sel = $('#handoutSubject');
+  // درسِ این جزوه اگر دیگر در فهرستِ درس‌ها نیست، گزینه‌ای موقت می‌گیرد تا انتخاب پاک نشود
+  if (h.subject_id != null && ![...sel.options].some((o) => o.value === String(h.subject_id))) {
+    sel.append(el('option', { value: String(h.subject_id), text: `${h.subject_name || 'درس'} (از فهرستِ درس‌ها حذف شده)` }));
+  }
+  sel.value = h.subject_id == null ? '' : String(h.subject_id);
+  $('#handoutFormTitle').textContent = 'ویرایشِ جزوه';
+  $('#handoutSubmitText').textContent = 'به‌روزرسانیِ جزوه';
+  setFormChip('handoutFormChip', 'edit');
   state.pendingHandoutFiles.splice(0);
   renderHandoutPending();
   renderHandoutExisting(h.attachments ?? []);
-  switchTab('handouts');
-  $('#handoutTitle').focus();
+  scrollToUnderTabs($('#handoutForm'));
+  $('#handoutTitle').focus({ preventScroll: true });
 }
 
 async function submitHandout(e) {
   e.preventDefault();
   const title = $('#handoutTitle').value.trim();
-  if (!title) { toast('عنوان جزوه الزامی است.', 'error'); return; }
+  if (title.length < 2) {
+    toast('عنوانِ جزوه را بنویسید (دستِ کم ۲ نویسه).', 'error');
+    $('#handoutTitle').focus();
+    return;
+  }
   const payload = {
     title,
     description: $('#handoutDesc').value.trim(),
     subjectId: $('#handoutSubject').value || null,
   };
-  try {
-    let id = Number($('#handoutId').value);
-    if (id) {
-      await api(`/api/admin/handouts/${id}`, { method: 'PUT', body: payload });
-    } else {
-      const res = await api('/api/admin/handouts', { method: 'POST', body: payload });
-      id = res.id;
-    }
-    const uploaded = await uploadFilesWithProgress(state.pendingHandoutFiles.splice(0), 'handout', id);
-    toast(uploaded ? `جزوه و ${faDigits(uploaded)} فایل ذخیره شد ✅` : 'جزوه ذخیره شد ✅', 'success');
-    resetHandoutForm();
-    refreshAll();
-  } catch (err) {
-    toast(err.message, 'error');
-  }
+  const editing = Boolean($('#handoutId').value);
+  await withBusy($('#handoutSubmit'), async () => {
+    try {
+      let id = Number($('#handoutId').value);
+      if (id) {
+        await api(`/api/admin/handouts/${id}`, { method: 'PUT', body: payload });
+      } else {
+        id = (await api('/api/admin/handouts', { method: 'POST', body: payload })).id;
+      }
+      const uploaded = await uploadFilesWithProgress(state.pendingHandoutFiles.splice(0), 'handout', id);
+      toast(uploaded
+        ? `جزوه و ${faDigits(uploaded)} فایل ذخیره شد.`
+        : editing ? 'جزوه به‌روزرسانی شد.' : 'جزوه ذخیره شد.', 'success');
+      resetHandoutForm();
+      refreshAll();
+    } catch (err) { toast(err.message, 'error'); }
+  });
 }
 
 async function deleteHandout(h) {
-  const ok = await confirmDialog(`حذف جزوه «${h.title}» و همه‌ی فایل‌هایش؟`);
+  const ok = await confirmDialog(`جزوه‌ی «${h.title}» و همه‌ی فایل‌هایش حذف شوند؟`, 'حذفِ جزوه');
   if (!ok) return;
   try {
     await api(`/api/admin/handouts/${h.id}`, { method: 'DELETE' });
     toast('جزوه حذف شد.', 'success');
-    if (Number($('#handoutId').value) === h.id) resetHandoutForm();
+    if ($('#handoutId').value === String(h.id)) resetHandoutForm();
     refreshAll();
   } catch (err) { toast(err.message, 'error'); }
 }
@@ -1462,31 +1612,60 @@ async function deleteHandout(h) {
 // ---------- subjects tab ----------
 async function submitSubject(e) {
   e.preventDefault();
-  try {
-    await api('/api/admin/subjects', {
-      method: 'POST',
-      body: { name: $('#subjectName').value.trim(), colorKey: $('#subjectColor').value },
-    });
-    toast('درس جدید اضافه شد ✅', 'success');
-    $('#subjectName').value = '';
-    refreshAll();
-  } catch (err) { toast(err.message, 'error'); }
+  const name = $('#subjectName').value.trim();
+  if (name.length < 2) {
+    toast('نامِ درس را بنویسید (دستِ کم ۲ نویسه).', 'error');
+    $('#subjectName').focus();
+    return;
+  }
+  const colorKey = $('#subjectColor').value;
+  await withBusy(e.currentTarget.querySelector('button[type="submit"]'), async () => {
+    try {
+      await api('/api/admin/subjects', { method: 'POST', body: { name, colorKey } });
+      toast(`درسِ «${name}» اضافه شد.`, 'success');
+      $('#subjectName').value = '';
+      syncSubjectPreview();
+      refreshAll();
+    } catch (err) { toast(err.message, 'error'); }
+  });
 }
 
 function renderSubjectsTab() {
   const list = $('#subjectsList');
+  if (!list) return;
   list.textContent = '';
-  for (const s of state.subjects) {
-    list.append(el('div', { class: 'admin-row' },
-      el('span', { style: `width:22px;height:22px;border-radius:8px;background:var(--${s.colorKey});border:1px solid var(--border-strong);`, 'aria-hidden': 'true' }),
-      el('div', { class: 'admin-row__main' },
-        el('div', { class: 'admin-row__title', text: s.name }),
-        el('div', { class: 'admin-row__sub', text: `شناسه: ${faDigits(s.id)}` }))));
+  const subs = state.subjects;
+  if (!subs.length) {
+    list.append(emptyState('layers', 'هنوز درسی تعریف نشده است',
+      'از فرمِ بالای همین تب، درس‌های کلاس را یکی‌یکی با رنگِ دلخواه اضافه کنید.'));
+    setTag('subjectsTag', '');
+    syncSubjectPreview();
+    return;
   }
+  // شمارِ زنگِ هر درس در هفته‌ی در حال مرور (همان هفته‌ای که تب «برنامه» نشان می‌دهد)؛
+  // زنگِ گردشی به هر دو درسش شمرده می‌شود
+  const perSubject = new Map();
+  for (let d = 0; d < 7; d++) {
+    for (const l of state.scheduleDays[d] || []) {
+      for (const sid of [l.subject_id, l.alt_subject_id]) {
+        if (sid != null) perSubject.set(String(sid), (perSubject.get(String(sid)) ?? 0) + 1);
+      }
+    }
+  }
+  list.append(...subs.map((s) => {
+    const n = perSubject.get(String(s.id)) ?? 0;
+    return el('div', { class: `subject-card ${subjectClass(s.colorKey)}` },
+      el('span', { class: 'subject-card__swatch' }, icon('book')),
+      el('span', { class: 'subject-card__text' },
+        el('span', { class: 'subject-card__name', text: s.name }),
+        el('span', { class: 'subject-card__meta', text: n ? `${faDigits(n)} زنگ در هفته` : 'در برنامه‌ی این هفته نیست' })));
+  }));
+  setTag('subjectsTag', `${faDigits(subs.length)} درس`);
+  syncSubjectPreview();
 }
 
 // ---------- settings tab: زنگ‌های گردشی ----------
-// فهرست زنگ‌های گردشی + درسِ واقعی همین هفته + دکمه‌ی جابه‌جایی هفته
+// فهرست زنگ‌های گردشی + درسِ واقعیِ همین هفته + وضعیتِ مبنای چرخش
 function renderRotationCard() {
   const box = $('#rotationList');
   if (!box) return;
@@ -1494,42 +1673,47 @@ function renderRotationCard() {
   const parity = weekParity(Date.now(), anchor); // 'main' | 'alt' | null
   const slots = [];
   for (let d = 0; d < 7; d++) {
-    for (const l of state.scheduleDays[d] || []) {
-      if (l.alt_subject_name) slots.push(l);
-    }
+    for (const l of state.scheduleDays[d] || []) if (l.alt_subject_name) slots.push(l);
   }
   box.textContent = '';
   if (!slots.length) {
-    box.append(el('p', { class: 'admin-note', text: 'هنوز زنگ گردشی‌ای ثبت نشده است. در تب «برنامه»، درس دوم هر خانه را از فهرست «🔄 گردشی» انتخاب کنید.' }));
-    return;
+    box.append(emptyState('repeat', 'هنوز زنگِ گردشی‌ای تنظیم نشده است',
+      'در تب «برنامه»، درسِ دومِ خانه‌ی موردنظر را از فهرستِ «گردشی» انتخاب کنید؛ آن زنگ از آن پس هفته‌به‌هفته بین دو درس می‌چرخد.'));
+  } else {
+    for (const l of slots) {
+      const useAlt = parity === 'alt';
+      const nowId = useAlt ? l.alt_subject_id : l.subject_id;
+      const cls = subjectClass(subjectOf(nowId)?.colorKey);
+      box.append(el('div', { class: `rot-row${cls ? ` ${cls}` : ''}` },
+        el('span', { class: 'rot-row__day' }, icon('calendar'), WEEK_DAY_NAMES[l.day]),
+        el('span', { class: 'rot-pair' },
+          el('span', { class: 'rot-pair__now', text: useAlt ? l.alt_subject_name : l.subject_name }),
+          el('span', { class: 'rot-pair__i' }, icon('repeat')),
+          el('span', { class: 'rot-pair__next', text: useAlt ? l.subject_name : l.alt_subject_name })),
+        el('span', { class: 'rot-row__time', text: `زنگِ ${faDigits(l.period)} · ${faDigits(l.start_time)}–${faDigits(l.end_time)}` })));
+    }
   }
-  const list = el('div', { class: 'cal-day-lessons' });
-  for (const l of slots) {
-    const useAlt = parity === 'alt';
-    const now = useAlt ? l.alt_subject_name : l.subject_name;
-    const next = useAlt ? l.subject_name : l.alt_subject_name;
-    list.append(el('div', { class: 'cal-day-lesson' },
-      el('span', { class: 'cal-day-lesson__p', text: faDigits(l.period) }),
-      el('span', { class: 'cal-day-lesson__name', text: `${WEEK_DAY_NAMES[l.day]}: ${l.subject_name} ↔ ${l.alt_subject_name}` }),
-      el('span', { class: 'cal-day-lesson__time', style: 'font-weight:700;', text: `این هفته: ${now} → هفته‌ی بعد: ${next}` }),
-    ));
+  // تا وقتی مبنا ساخته نشود، همه‌ی هفته‌ها درسِ اصلی را نشان می‌دهند (خطرناک نیست، ولی باید روشن باشد)
+  const st = $('#rotationStatus');
+  if (st) {
+    st.className = `status-note ${anchor ? 'status-note--saved' : ''}`;
+    st.textContent = anchor
+      ? `مبنای چرخش تنظیم است — این هفته: درسِ ${parity === 'alt' ? 'گردشی' : 'اصلی'}، هفته‌ی بعد: درسِ ${parity === 'alt' ? 'اصلی' : 'گردشی'}.`
+      : 'مبنای چرخش هنوز تنظیم نشده؛ همه‌ی هفته‌ها فعلاً درسِ اصلی را نشان می‌دهند. با اولین «جابه‌جاییِ هفته‌ی فعلی» مبنا ساخته می‌شود.';
   }
-  box.append(list);
-  if (!anchor) {
-    box.append(el('p', { class: 'admin-note', style: 'margin-top:8px;', text: '⚠️ مبنا هنوز تنظیم نشده؛ فعلاً درس اصلی همه‌ی هفته‌ها نشان داده می‌شود. یک بار جابه‌جایی یا ذخیره‌ی تنظیمات، مبنا را می‌سازد.' }));
-  }
+  const flip = $('#rotationFlip');
+  if (flip) flip.disabled = !slots.length;
 }
 
 async function flipRotation() {
-  const btn = $('#rotationFlip');
-  btn.disabled = true;
-  try {
-    const res = await api('/api/admin/rotation', { method: 'PUT', body: { mode: 'flip' } });
-    state.settings.rotation_anchor = res.anchor;
-    toast('چرخش هفته‌ی جاری جابه‌جا شد ✅', 'success');
-    renderRotationCard();
-  } catch (err) { toast(err.message, 'error'); }
-  btn.disabled = false;
+  await withBusy($('#rotationFlip'), async () => {
+    try {
+      const res = await api('/api/admin/rotation', { method: 'PUT', body: { mode: 'flip' } });
+      state.settings.rotation_anchor = res.anchor;
+      toast('چرخشِ هفته‌ی جاری جابه‌جا شد؛ زنگ‌های گردشی از این پس درسِ دیگر را نشان می‌دهند.', 'success');
+      refreshAll();
+    } catch (err) { toast(err.message, 'error'); }
+  });
 }
 
 function formatSizeFa(bytes) {
@@ -1538,11 +1722,18 @@ function formatSizeFa(bytes) {
   return `${faDigits(bytes)} بایت`;
 }
 
+// فرمِ «ظاهرِ سایت» فقط وقتی از سرور پر می‌شود که مدیر وسطِ تایپ نباشد:
+// هر فهرست با آخرین مقداری که خودمان در آن نوشته‌ایم مقایسه می‌شود
 function fillSettingsForm() {
-  $('#setClassName').value = state.settings.class_name || '';
-  $('#setWelcome').value = state.settings.welcome_message || '';
-  $('#setNote').value = state.settings.admin_note || '';
-  loadTgStatus();
+  for (const [id, key] of Object.entries(SETTINGS_FIELDS)) {
+    const input = document.getElementById(id);
+    if (!input) continue;
+    const serverValue = state.settings[key] || '';
+    if (input.value.trim() === (settingsFilled[id] ?? '')) {
+      input.value = serverValue;
+      settingsFilled[id] = serverValue;
+    }
+  }
 }
 
 /** به‌روزرسانی UI از روی state.tg: وضعیت + برچسب سقف فایل‌ها */
@@ -1550,18 +1741,27 @@ function updateTgUi() {
   const st = state.tg || { configured: false };
   const chatInput = $('#tgChat');
   if (chatInput && st.chatId && !chatInput.value) chatInput.value = st.chatId;
-  const note = $('#tgStatus');
-  if (note) {
-    note.textContent = st.configured
-      ? (st.bot
-        ? `✅ فعال — بات @${st.bot} (توکن ${st.maskedToken})؛ سقف هر فایل ۲۰ مگابایت.`
-        : `⚠️ توکن ذخیره شده ولی بات پاسخ نداد — دوباره تست بگیرید.`)
-      : 'غیرفعال — فایل‌ها در دیتابیس (سقف ۱.۵ مگابایت) ذخیره می‌شوند.';
+  const banner = $('#tgStatus');
+  if (banner) {
+    const ok = st.configured && Boolean(st.bot);
+    banner.className = `status-banner ${ok ? 'status-banner--ok' : st.configured ? 'status-banner--warn' : 'status-banner--off'}`;
+    banner.textContent = '';
+    const text = el('span', { class: 'status-banner__text' });
+    if (ok) {
+      text.append(el('b', { text: 'انبارِ تلگرام فعال است' }), `بات @${st.bot} (توکن ${st.maskedToken}) — سقفِ هر فایل ۲۰ مگابایت.`);
+    } else if (st.configured) {
+      text.append(el('b', { text: 'توکن ذخیره شده ولی بات پاسخ نداد' }), 'دوباره «تستِ اتصال» را بزنید یا توکن را بررسی کنید.');
+    } else {
+      text.append(el('b', { text: 'انبارِ تلگرام غیرفعال است' }), 'فایل‌ها در دیتابیسِ سایت ذخیره می‌شوند (سقفِ هر فایل ۱٫۵ مگابایت).');
+    }
+    banner.append(el('span', { class: 'status-banner__icon' }, icon(ok ? 'check-circle' : st.configured ? 'alert' : 'cloud')), text);
   }
-  const limit = $('#hwLimitNote');
-  if (limit) limit.textContent = st.configured ? 'هر فایل تا ۲۰ مگابایت (انبار تلگرام)' : 'هر فایل تا ۱.۵ مگابایت (با انبار تلگرام تا ۲۰)';
+  // «هر فایل تا …» / «سقفِ هر فایل: …» در فرمِ تکلیف و جزوه
+  const limit = st.configured ? '۲۰ مگابایت (انبارِ تلگرام)' : '۱٫۵ مگابایت';
+  const hw = $('#hwLimitNote');
+  if (hw) hw.textContent = limit;
   const hlimit = $('#handoutLimitNote');
-  if (hlimit) hlimit.textContent = limit ? limit.textContent : '';
+  if (hlimit) hlimit.textContent = limit;
 }
 
 /** وضعیت انبار تلگرام: دریافت + به‌روزرسانی UI */
@@ -1579,57 +1779,84 @@ async function submitTgForm(e) {
   const chat = $('#tgChat').value.trim();
   if (token) body.tg_bot_token = token;
   if (chat !== '') body.tg_chat_id = chat;
-  if (!Object.keys(body).length) { toast('چیزی برای ذخیره نیست.', 'error'); return; }
-  try {
-    await api('/api/admin/settings', { method: 'PUT', body });
-    toast('تنظیمات انبار ذخیره شد ✅', 'success');
-    $('#tgToken').value = '';
-    await loadTgStatus();
-  } catch (err) { toast(err.message, 'error'); }
+  if (!Object.keys(body).length) { toast('چیزی برای ذخیره نیست.', 'info'); return; }
+  await withBusy(e.currentTarget.querySelector('button[type="submit"]'), async () => {
+    try {
+      await api('/api/admin/settings', { method: 'PUT', body });
+      toast('تنظیماتِ انبار ذخیره شد.', 'success');
+      $('#tgToken').value = '';
+      await loadTgStatus();
+    } catch (err) { toast(err.message, 'error'); }
+  });
 }
 
-async function tgDiscover() {
-  try {
-    // توکن خالی → سرور از توکنِ ذخیره‌شده استفاده می‌کند
-    const st = await api('/api/admin/telegram/chatid', { method: 'POST', body: { token: $('#tgToken').value.trim() } });
-    $('#tgChat').value = st.chatId;
-    toast(`chat id پیدا شد: ${st.chatId} — «ذخیره» را بزنید.`, 'success');
-  } catch (err) {
-    toast(err.message, 'error');
+async function tgDiscover(btn) {
+  await withBusy(btn, async () => {
+    try {
+      // توکن خالی → سرور از توکنِ ذخیره‌شده استفاده می‌کند
+      const st = await api('/api/admin/telegram/chatid', { method: 'POST', body: { token: $('#tgToken').value.trim() } });
+      $('#tgChat').value = st.chatId;
+      toast(`شناسه‌ی چت پیدا شد: ${st.chatId} — برای ثبت، «ذخیره» را بزنید.`, 'success');
+    } catch (err) { toast(err.message, 'error'); }
+  });
+}
+
+async function tgDisable(btn) {
+  if (!state.tg?.configured) {
+    toast('انبارِ تلگرام از قبل غیرفعال است.', 'info');
+    return;
   }
+  const ok = await confirmDialog('انبارِ فایلِ تلگرام غیرفعال شود؟ پیوست‌های تازه از این به بعد در دیتابیسِ سایت ذخیره می‌شوند (سقفِ هر فایل ۱٫۵ مگابایت)؛ فایل‌های قبلی دست‌نخورده می‌مانند.', 'غیرفعال‌کردنِ انبار');
+  if (!ok) return;
+  await withBusy(btn, async () => {
+    try {
+      await api('/api/admin/settings', { method: 'PUT', body: { tg_bot_token: '', tg_chat_id: '' } });
+      toast('انبارِ تلگرام غیرفعال شد — پیوست‌ها از این به بعد در دیتابیس ذخیره می‌شوند.', 'success');
+      $('#tgToken').value = '';
+      $('#tgChat').value = '';
+      await loadTgStatus();
+    } catch (err) { toast(err.message, 'error'); }
+  });
 }
 
-async function tgDisable() {
-  try {
-    await api('/api/admin/settings', { method: 'PUT', body: { tg_bot_token: '', tg_chat_id: '' } });
-    toast('انبار تلگرام غیرفعال شد — پیوست‌ها به دیتابیس برمی‌گردند.', 'success');
-    $('#tgToken').value = ''; $('#tgChat').value = '';
-    await loadTgStatus();
-  } catch (err) { toast(err.message, 'error'); }
-}
-
-async function tgTest() {
-  try {
-    const r = await api('/api/admin/telegram/test', { method: 'POST', body: {} });
-    toast(`اتصال برقرار است ✅ بات @${r.bot}`, 'success');
-    await loadTgStatus();
-  } catch (err) { toast(err.message, 'error'); }
+async function tgTest(btn) {
+  await withBusy(btn, async () => {
+    try {
+      const r = await api('/api/admin/telegram/test', { method: 'POST', body: {} });
+      toast(`اتصال برقرار است — بات @${r.bot} پیامِ آزمایشی را گرفت.`, 'success');
+      await loadTgStatus();
+    } catch (err) { toast(err.message, 'error'); }
+  });
 }
 
 async function submitSettings(e) {
   e.preventDefault();
-  try {
-    await api('/api/admin/settings', {
-      method: 'PUT',
-      body: {
-        class_name: $('#setClassName').value.trim(),
-        welcome_message: $('#setWelcome').value.trim(),
-        admin_note: $('#setNote').value.trim(),
-      },
-    });
-    toast('تنظیمات ذخیره شد ✅', 'success');
-    renderRotationCard();
-  } catch (err) { toast(err.message, 'error'); }
+  const values = {};
+  for (const [id, key] of Object.entries(SETTINGS_FIELDS)) values[key] = document.getElementById(id).value.trim();
+  if (values.class_name.length < 2) {
+    toast('نامِ کلاس را بنویسید (دستِ کم ۲ نویسه).', 'error');
+    $('#setClassName').focus();
+    return;
+  }
+  if (values.welcome_message.length < 2) {
+    toast('پیامِ خوش‌آمد را بنویسید (دستِ کم ۲ نویسه).', 'error');
+    $('#setWelcome').focus();
+    return;
+  }
+  await withBusy(e.currentTarget.querySelector('button[type="submit"]'), async () => {
+    try {
+      await api('/api/admin/settings', { method: 'PUT', body: values });
+      Object.assign(state.settings, values);
+      // مقدارِ ذخیره‌شده = «آخرین مقداری که خودمان نوشته‌ایم»؛ بازخوانیِ بعدی وسطِ تایپِ بعدی نمی‌پرد
+      for (const [id, key] of Object.entries(SETTINGS_FIELDS)) {
+        settingsFilled[id] = values[key];
+        document.getElementById(id).value = values[key];
+      }
+      toast('تنظیمات ذخیره شد.', 'success');
+      renderAdminStats();
+      renderRotationCard();
+    } catch (err) { toast(err.message, 'error'); }
+  });
 }
 
 // ---------- calendar tab (monthly) ----------
@@ -1679,18 +1906,21 @@ function tasksOnJalaliDay(jy, jm, jd) {
   });
 }
 
+// مدیر هر ماه شمسی را می‌بیند و برای هر روز، زنگ‌ها/تکالیف/مهلت‌ها را مرور یا مهلت ثبت می‌کند.
 function renderCalendar() {
-  $('#calTitle').textContent = `${JALALI_MONTHS[cal.jm - 1]} ${faDigits(cal.jy)}`;
+  const title = $('#calTitle');
+  if (title) title.textContent = `${JALALI_MONTHS[cal.jm - 1]} ${faDigits(cal.jy)}`;
   const cells = $('#calGrid');
+  if (!cells) return;
   cells.textContent = '';
 
   const today = todayJalali();
   const monthLen = jalaliMonthLength(cal.jy, cal.jm);
-  // روز هفته‌ی روز اول ماه: از fromJalali
   const first = fromJalali(cal.jy, cal.jm, 1);
   const firstDow = iranDayIndex(first); // 0=شنبه
+  const monthName = JALALI_MONTHS[cal.jm - 1];
 
-  // سلول‌های خالی ابتدای ماه
+  // خانه‌های خالی پیش از روزِ اولِ ماه
   for (let i = 0; i < firstDow; i++) cells.append(el('div', { class: 'cal-cell cal-cell--pad' }));
 
   for (let jd = 1; jd <= monthLen; jd++) {
@@ -1699,203 +1929,695 @@ function renderCalendar() {
     const dayIdx = iranDayIndex(date);
     const isOff = dayIdx === 5 || dayIdx === 6;
     const dayTasks = tasksOnJalaliDay(cal.jy, cal.jm, jd);
-    const nP2 = periodsPerDay(dayIdx);
-    const dateISO = date.toISOString().slice(0, 10);
-    const dayHW = nP2
-      ? (state.scheduleDays[dayIdx] || []).filter((l) => l.period <= (nP2 || 12))
+    const nLessons = periodsPerDay(dayIdx);
+    // تاریخِ این روز از اجزای محلی ساخته می‌شود تا با منطقه‌ی زمانیِ مرورگر جابه‌جا نشود
+    const dateISO = localYMD(date);
+    const dayHW = nLessons
+      ? (state.scheduleDays[dayIdx] || []).filter((l) => l.period <= nLessons)
           .reduce((n, l) => n + (l.hwByDate?.[dateISO] ? 1 : 0), 0)
       : 0;
-    const nLessons = nP2;
 
+    const parts = [`${WEEK_DAY_NAMES[dayIdx]} ${faDigits(jd)} ${monthName}`];
+    if (nLessons) parts.push(`${faDigits(nLessons)} زنگ`);
+    if (dayHW) parts.push(`${faDigits(dayHW)} تکلیف`);
+    if (dayTasks.length) parts.push(`${faDigits(dayTasks.length)} مهلت`);
     const cell = el('button', {
       class: `cal-cell${isToday ? ' cal-cell--today' : ''}${isOff ? ' cal-cell--off' : ''}`,
       type: 'button',
-      'aria-label': `${WEEK_DAY_NAMES[dayIdx]} ${faDigits(jd)} ${JALALI_MONTHS[cal.jm - 1]}`,
-      onclick: () => openCalDay(jy0(), jm0(), jd),
+      'aria-label': parts.join('، '),
+      onclick: () => openCalDay(cal.jy, cal.jm, jd),
     },
-      el('span', { class: 'cal-cell__num', text: faDigits(jd) }),
-      el('span', { class: 'cal-cell__dots' },
-        nLessons ? el('i', { class: 'cal-dot cal-dot--lesson', title: `${faDigits(nLessons)} زنگ` }) : null,
-        dayHW ? el('i', { class: 'cal-dot cal-dot--hw', title: `${faDigits(dayHW)} تکلیف در این روز` }) : null,
-        ...dayTasks.slice(0, 3).map((t) => el('i', {
-          class: `cal-dot cal-dot--task${t.priority === 'high' ? ' cal-dot--high' : ''}`,
-          title: `${KIND_LABELS[t.kind] || t.kind}: ${t.title}`,
-        })),
-        dayTasks.length > 3 ? el('i', { class: 'cal-dot cal-dot--more' }) : null,
-      ),
-    );
+    el('span', { class: 'cal-cell__num', text: faDigits(jd) }),
+    el('span', { class: 'cal-cell__dots' },
+      nLessons ? el('i', { class: 'cal-dot cal-dot--lesson', title: `${faDigits(nLessons)} زنگِ کلاس` }) : null,
+      dayHW ? el('i', { class: 'cal-dot cal-dot--hw', title: `${faDigits(dayHW)} تکلیف در این روز` }) : null,
+      ...dayTasks.slice(0, 3).map((t) => el('i', {
+        class: `cal-dot cal-dot--task${t.priority === 'high' ? ' cal-dot--high' : ''}`,
+        title: `${KIND_LABELS[t.kind] || t.kind}: ${t.title}`,
+      })),
+      dayTasks.length > 3 ? el('i', { class: 'cal-dot cal-dot--more', title: `${faDigits(dayTasks.length - 3)} موردِ دیگر` }) : null));
     cells.append(cell);
   }
 
-  // لیست مهلت‌های ماه
+  // «این ماه» فقط وقتی کار دارد که ماهِ نمایش‌داده‌شده، ماهِ جاری نیست
+  const todayBtn = $('#calToday');
+  if (todayBtn) todayBtn.disabled = today.jy === cal.jy && today.jm === cal.jm;
+
+  // فهرستِ مهلت‌های ماه
   const list = $('#calMonthTasks');
-  list.textContent = '';
-  const all = [...state.tasks.active, ...state.tasks.expired]
-    .filter((t) => {
-      const d = toJalali(new Date(new Date(t.due_at).getTime() + 3.5 * 3600_000));
-      return d.jy === cal.jy && d.jm === cal.jm;
-    })
-    .sort((a, b) => a.due_at.localeCompare(b.due_at));
-  if (!all.length) {
-    list.append(el('div', { class: 'empty-state', text: 'در این ماه مهلتی ثبت نشده است.' }));
-  } else {
-    for (const t of all) {
-      const cd = countdown(t.due_at);
-      list.append(el('div', { class: 'admin-row' },
-        el('div', { class: 'admin-row__main' },
-          el('div', { class: 'admin-row__title' }, icon('hourglass'), el('span', { text: t.title })),
-          el('div', { class: 'admin-row__sub', text: `${t.subject_name ? t.subject_name + ' · ' : ''}${formatJalaliDateTime(t.due_at)} · ${cd.text}` })),
-        el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: () => editTask(t), 'aria-label': 'ویرایش مهلت', title: 'ویرایش' }, icon('edit')),
-        el('button', { class: 'btn btn--danger btn--sm', type: 'button', onclick: () => deleteTask(t), 'aria-label': 'حذف مهلت', title: 'حذف' }, icon('x'))));
+  if (list) {
+    list.textContent = '';
+    const all = allTasks()
+      .filter((t) => {
+        const d = toJalali(new Date(new Date(t.due_at).getTime() + 3.5 * 3600_000));
+        return d.jy === cal.jy && d.jm === cal.jm;
+      })
+      .sort((a, b) => a.due_at.localeCompare(b.due_at));
+    if (!all.length) {
+      list.append(emptyState('hourglass', `در ${monthName} مهلتی ثبت نشده است`,
+        'روی یک روزِ تقویم بزنید و از پنجره‌ی همان روز، سریع یک مهلت اضافه کنید.'));
+    } else {
+      list.append(...all.map((t) => taskRow(t)));
     }
+    setTag('calTasksTag', all.length ? `${faDigits(all.length)} مهلت در ${monthName}` : '');
   }
 }
-
-// مقادیر جاری ماه برای openCalDay (کلوژر تمیزتر)
-function jy0() { return cal.jy; }
-function jm0() { return cal.jm; }
 
 /** شیت جزئیات یک روز: زنگ‌ها + مهلت‌ها + افزودن سریع مهلت */
 function openCalDay(jy, jm, jd) {
   const date = fromJalali(jy, jm, jd);
   const dayIdx = iranDayIndex(date);
-  state.calDateISO = date.toISOString().slice(0, 10);
-  $('#dayTitle').textContent = `${WEEK_DAY_NAMES[dayIdx]} ${faDigits(jd)} ${JALALI_MONTHS[jm - 1]} ${faDigits(jy)}`;
+  const dayISO = localYMD(date);
+  state.calDateISO = dayISO;
+  const monthName = JALALI_MONTHS[jm - 1];
+  $('#dayTitle').textContent = `${WEEK_DAY_NAMES[dayIdx]} ${faDigits(jd)} ${monthName} ${faDigits(jy)}`;
   const body = $('#dayBody');
   body.textContent = '';
 
-  // تاریخ برای datetime-local (پیش‌فرض ۸ صبح تهران)
-  const defaultLocal = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}T08:00`;
+  const nP = periodsPerDay(dayIdx);
+  const lessons = (state.scheduleDays[dayIdx] || []).filter((l) => l.period <= (nP || 12));
+  const dayTasks = tasksOnJalaliDay(jy, jm, jd);
+  const hwN = lessons.filter((l) => l.hwByDate?.[dayISO]).length;
+  const summary = [
+    lessons.length ? `${faDigits(lessons.length)} زنگ` : 'بدون کلاس',
+    hwN ? `${faDigits(hwN)} تکلیف` : null,
+    dayTasks.length ? `${faDigits(dayTasks.length)} مهلت` : null,
+  ].filter(Boolean);
+  $('#daySub').textContent = summary.join(' · ');
 
   const wrap = el('div', { class: 'detail-lesson' });
 
-  // زنگ‌های روز
-  const nP = periodsPerDay(dayIdx);
-  const lessons = (state.scheduleDays[dayIdx] || []).filter((l) => l.period <= (nP || 12));
-  const dayISO = state.calDateISO;
-  const lessonsBlock = el('div', { class: 'detail-block' },
-    el('p', { class: 'detail-block__title', text: `زنگ‌های این روز (${faDigits(lessons.length)})` }));
+  // زنگ‌های روز — برای زنگِ گردشی، درسِ واقعیِ همین هفته (نه همیشه «این هفته»)
+  const lessonsBlock = daySection('calendar', `زنگ‌های این روز (${faDigits(lessons.length)})`);
   if (!lessons.length) {
-    lessonsBlock.append(el('p', { class: 'detail-block__text detail-block__text--muted', text: 'این روز کلاسی نیست — تعطیل.' }));
+    lessonsBlock.append(el('p', { class: 'detail-block__text detail-block__text--muted', text: 'این روز کلاسی ندارد (تعطیل یا بدون زنگ).' }));
   } else {
-    const lList = el('div', { class: 'cal-day-lessons' });
+    const useAlt = weekParity(date.getTime(), state.settings.rotation_anchor) === 'alt';
+    const list = el('div', { class: 'cal-day-lessons' });
     for (const l of lessons) {
-      // برای زنگ گردشی، درسِ واقعیِ همان هفته (نه «این هفته») مشخص شود
-      let name = l.subject_name;
-      if (l.alt_subject_name) {
-        const useAlt = weekParity(date.getTime(), state.settings.rotation_anchor) === 'alt';
-        name = useAlt ? l.alt_subject_name : l.subject_name;
-        name = `${name} (گردشی)`;
-      }
+      const rotating = Boolean(l.alt_subject_name);
+      const name = rotating ? (useAlt ? l.alt_subject_name : l.subject_name) : l.subject_name;
+      const nowId = rotating ? (useAlt ? l.alt_subject_id : l.subject_id) : l.subject_id;
+      const cls = subjectClass(subjectOf(nowId)?.colorKey);
       const hw = l.hwByDate?.[dayISO];
-      lList.append(el('div', { class: 'cal-day-lesson' },
+      list.append(el('div', { class: `cal-day-lesson${cls ? ` ${cls}` : ''}` },
         el('span', { class: 'cal-day-lesson__p', text: faDigits(l.period) }),
-        el('span', { class: 'cal-day-lesson__name', text: name }),
-        el('span', { class: 'cal-day-lesson__time', text: `${faDigits(l.start_time)}–${faDigits(l.end_time)}` }),
-        el('span', { class: 'cal-day-lesson__hw' }, hw ? [icon('clipboard'), el('span', { text: hw.title })] : []),
-        el('button', { class: 'btn btn--ghost btn--sm', type: 'button', title: hw ? 'ویرایش تکلیف این روز' : 'ثبت تکلیف برای این روز', 'aria-label': 'تکلیف این روز', onclick: () => { closeOverlay($('#dayOverlay')); openHwEditor(l, dayISO); } }, icon('clipboard'))));
+        el('span', { class: 'cal-day-lesson__main' },
+          el('span', { class: 'cal-day-lesson__name' },
+            name,
+            rotating ? el('span', { class: 'rotating-tag', text: 'گردشی' }) : null),
+          el('span', { class: 'cal-day-lesson__time', text: `${faDigits(l.start_time)}–${faDigits(l.end_time)}${rotating ? ` · هفته‌ی بعد: ${useAlt ? l.subject_name : l.alt_subject_name}` : ''}` })),
+        hw ? el('span', { class: 'cal-day-lesson__hw' }, icon('clipboard'), el('span', { text: hw.title })) : null,
+        rowButton(hw ? 'edit' : 'plus', hw ? 'ویرایشِ تکلیفِ این روز' : 'ثبتِ تکلیف برای این روز',
+          () => { closeOverlay($('#dayOverlay')); openHwEditor(l, dayISO); })));
     }
-    lessonsBlock.append(lList);
+    lessonsBlock.append(list);
   }
   wrap.append(lessonsBlock);
 
-  // مهلت‌های روز
-  const dayTasks = tasksOnJalaliDay(jy, jm, jd);
-  const tasksBlock = el('div', { class: 'detail-block' },
-    el('p', { class: 'detail-block__title', text: `مهلت‌های این روز (${faDigits(dayTasks.length)})` }));
+  // مهلت‌های همین روز؛ ویرایش/حذف از اینجا اول شیت را می‌بندد تا فرمِ مهلت‌ها زیرِ آن پنهان نماند
+  const tasksBlock = daySection('hourglass', `مهلت‌های این روز (${faDigits(dayTasks.length)})`);
   if (!dayTasks.length) {
-    tasksBlock.append(el('p', { class: 'detail-block__text detail-block__text--muted', text: 'برای این روز چیزی ثبت نشده است.' }));
+    tasksBlock.append(el('p', { class: 'detail-block__text detail-block__text--muted', text: 'برای این روز مهلتی ثبت نشده است.' }));
   } else {
-    const tList = el('div', { class: 'admin-list' });
-    for (const t of dayTasks) {
-      tList.append(el('div', { class: 'admin-row' },
-        el('div', { class: 'admin-row__main' },
-          el('div', { class: 'admin-row__title' }, icon('hourglass'), el('span', { text: t.title })),
-          el('div', { class: 'admin-row__sub', text: `${formatJalaliDateTime(t.due_at)} · ${countdown(t.due_at).text}` })),
-        el('button', { class: 'btn btn--ghost btn--sm', type: 'button', 'aria-label': 'ویرایش مهلت', title: 'ویرایش', onclick: () => { closeOverlay($('#dayOverlay')); editTask(t); } }, icon('edit')),
-        el('button', { class: 'btn btn--danger btn--sm', type: 'button', 'aria-label': 'حذف مهلت', title: 'حذف', onclick: () => { closeOverlay($('#dayOverlay')); deleteTask(t); } }, icon('x'))));
-    }
-    tasksBlock.append(tList);
+    const closeDay = () => closeOverlay($('#dayOverlay'));
+    tasksBlock.append(el('div', { class: 'admin-list' }, ...dayTasks.map((t) => taskRow(t, closeDay))));
   }
   wrap.append(tasksBlock);
 
-  // افزودن سریع مهلت
-  wrap.append(el('div', { class: 'detail-block' },
-    el('p', { class: 'detail-block__title', text: '➕ افزودن مهلت به همین روز' }),
-    el('form', { id: 'dayQuickTask', onsubmit: async (e) => {
+  // افزودنِ سریعِ مهلت به همین روز
+  const kinds = ['exam', 'quiz', 'submission', 'project', 'research', 'presentation'];
+  const kindSel = el('select', { class: 'select', id: 'dayQtKind' },
+    ...kinds.map((k) => el('option', { value: k, text: KIND_LABELS[k] })));
+  const subjSel = el('select', { class: 'select', id: 'dayQtSubject' },
+    el('option', { value: '', text: '— بدون درس —' }),
+    ...state.subjects.map((s) => el('option', { value: String(s.id), text: s.name })));
+  const prioSel = el('select', { class: 'select', id: 'dayQtPriority' },
+    el('option', { value: 'low', text: 'کم' }),
+    el('option', { value: 'normal', text: 'معمولی', selected: '' }),
+    el('option', { value: 'high', text: 'مهم' }));
+  const titleIn = el('input', { class: 'input', id: 'dayQtTitle', maxlength: '200', placeholder: 'مثلاً: امتحانِ فصل ۳' });
+  const timeIn = el('input', { class: 'input input--time', id: 'dayQtTime', type: 'time', value: '08:00' });
+  const submit = el('button', { class: 'btn btn--primary', type: 'submit' }, icon('plus'), el('span', { text: 'افزودنِ مهلت' }));
+  const form = el('form', {
+    onsubmit: async (e) => {
       e.preventDefault();
-      const title = $('#dayQtTitle').value.trim();
-      const time = $('#dayQtTime').value || '08:00';
-      if (!title) { toast('عنوان را بنویسید.', 'error'); return; }
-      // ساعت انتخابی به وقت تهران فرض می‌شود؛ تاریخ همان روز است
-      const localDate = defaultLocal.slice(0, 10);
-      const fakeLocal = `${localDate}T${time}:00`;
-      const utc = new Date(new Date(`${fakeLocal}Z`).getTime() - 3.5 * 3600_000);
-      try {
-        await api('/api/admin/tasks', {
-          method: 'POST',
-          body: {
-            kind: $('#dayQtKind').value,
-            title,
-            subjectId: $('#dayQtSubject').value ? Number($('#dayQtSubject').value) : null,
-            dueAt: utc.toISOString().slice(0, 19) + 'Z',
-            priority: $('#dayQtPriority').value,
-          },
-        });
-        toast('مهلت اضافه شد ✅', 'success');
-        await refreshAll();
-        openCalDay(jy, jm, jd); // بازکردن مجدد شیت با داده تازه
-      } catch (err) { toast(err.message, 'error'); }
-    } },
-      el('div', { class: 'form-grid' },
-        el('div', { class: 'field' },
-          el('label', { class: 'field__label', for: 'dayQtKind', text: 'نوع' }),
-          el('select', { class: 'select', id: 'dayQtKind' },
-            el('option', { value: 'exam', text: 'امتحان' }),
-            el('option', { value: 'quiz', text: 'آزمونک' }),
-            el('option', { value: 'submission', text: 'تحویل' }),
-            el('option', { value: 'project', text: 'پروژه' }),
-            el('option', { value: 'research', text: 'تحقیق' }),
-            el('option', { value: 'presentation', text: 'ارائه' }))),
-        el('div', { class: 'field' },
-          el('label', { class: 'field__label', for: 'dayQtSubject', text: 'درس (اختیاری)' }),
-          (() => { const s = el('select', { class: 'select', id: 'dayQtSubject' }); s.append(el('option', { value: '', text: '— بدون درس —' })); for (const sub of state.subjects) s.append(el('option', { value: sub.id, text: sub.name })); return s; })()),
-        el('div', { class: 'field', style: 'grid-column: 1/-1;' },
-          el('label', { class: 'field__label', for: 'dayQtTitle', text: 'عنوان' }),
-          el('input', { class: 'input', id: 'dayQtTitle', maxlength: '200', placeholder: 'مثلاً: امتحان فصل ۳' })),
-        el('div', { class: 'field' },
-          el('label', { class: 'field__label', for: 'dayQtTime', text: 'ساعت (تهران)' }),
-          el('input', { class: 'input input--time', id: 'dayQtTime', type: 'time', value: '08:00' })),
-        el('div', { class: 'field' },
-          el('label', { class: 'field__label', for: 'dayQtPriority', text: 'اولویت' }),
-          el('select', { class: 'select', id: 'dayQtPriority' },
-            el('option', { value: 'low', text: 'کم' }),
-            el('option', { value: 'normal', text: 'معمولی', selected: '' }),
-            el('option', { value: 'high', text: 'مهم' })))),
-      el('div', { class: 'btn-row', style: 'margin-top:4px;' },
-        el('button', { class: 'btn btn--primary', type: 'submit', text: 'افزودن' })))));
+      const title = titleIn.value.trim();
+      if (title.length < 2) {
+        toast('عنوانِ مهلت را بنویسید (دستِ کم ۲ نویسه).', 'error');
+        titleIn.focus();
+        return;
+      }
+      // ساعتِ انتخابی به وقتِ تهران فرض می‌شود؛ تاریخ همان این روز است
+      const utc = new Date(new Date(`${dayISO}T${timeIn.value || '08:00'}:00Z`).getTime() - 3.5 * 3600_000);
+      await withBusy(submit, async () => {
+        try {
+          await api('/api/admin/tasks', {
+            method: 'POST',
+            body: {
+              kind: kindSel.value,
+              title,
+              subjectId: subjSel.value ? Number(subjSel.value) : null,
+              dueAt: utc.toISOString().slice(0, 19) + 'Z',
+              priority: prioSel.value,
+            },
+          });
+          toast('مهلت برای این روز ثبت شد.', 'success');
+          await refreshAll();
+          openCalDay(jy, jm, jd); // شیت با داده‌ی تازه
+        } catch (err) { toast(err.message, 'error'); }
+      });
+    },
+  },
+  el('div', { class: 'form-grid' },
+    el('div', { class: 'field', style: 'grid-column: 1 / -1;' },
+      el('label', { class: 'field__label', for: 'dayQtTitle' }, 'عنوان ', el('span', { class: 'field__req', text: '*' })),
+      titleIn),
+    el('div', { class: 'field' },
+      el('label', { class: 'field__label', for: 'dayQtTime', text: 'ساعت (به وقتِ تهران)' }),
+      timeIn),
+    el('div', { class: 'field' },
+      el('label', { class: 'field__label', for: 'dayQtKind', text: 'نوع' }),
+      kindSel),
+    el('div', { class: 'field' },
+      el('label', { class: 'field__label', for: 'dayQtSubject', text: 'درس (اختیاری)' }),
+      subjSel),
+    el('div', { class: 'field' },
+      el('label', { class: 'field__label', for: 'dayQtPriority', text: 'اولویت' }),
+      prioSel)),
+  el('div', { class: 'form-foot' }, submit));
+  wrap.append(daySection('plus', 'افزودنِ مهلت به همین روز', form));
 
   body.append(wrap);
   openOverlay($('#dayOverlay'));
   $('#dayClose').focus();
 }
 
+// ---------- ابزارهای مشترکِ رابط (نسخه‌ی ۵) ----------
+
+// دکمه‌ی فقط‌آیکونِ ردیف‌ها با عنوانِ راهنما (دسترس‌پذیر)
+function rowButton(ico, title, onClick, extra = '') {
+  return el('button', { class: `row-btn${extra ? ` ${extra}` : ''}`, type: 'button', title, 'aria-label': title, onclick: onClick }, icon(ico));
+}
+
+// حالتِ «هنوز چیزی ثبت نشده»: کاشیِ آیکون + عنوان + راهنما + دکمه‌ی اختیاری
+function emptyState(ico, title, hint, action = null) {
+  const box = el('div', { class: 'empty-state' },
+    el('span', { class: 'empty-state__icon empty-state__icon--muted' }, icon(ico)),
+    el('p', { class: 'empty-state__title', text: title }));
+  if (hint) box.append(el('p', { class: 'empty-state__hint', text: hint }));
+  if (action) box.append(action);
+  return box;
+}
+
+// برچسبِ شمارِ کنارِ عنوانِ کارت‌ها؛ وقتی چیزی برای شمردن نیست پنهان می‌شود
+function setTag(id, text) {
+  const n = document.getElementById(id);
+  if (!n) return;
+  n.textContent = text || '';
+  n.classList.toggle('hidden', !text);
+}
+
+// در حینِ یک درخواست دکمه را قفل می‌کند تا با دوبار زدن، چیزی دو بار ثبت نشود
+async function withBusy(btn, fn) {
+  if (btn) btn.disabled = true;
+  try { return await fn(); } finally { if (btn) btn.disabled = false; }
+}
+
+// «HH:MM» → دقیقه‌ی شبانه‌روز (مدتِ زنگ، فاصله‌ی تفریح) و برگشتِ آن
+function toMin(hhmm) {
+  const [h, m] = String(hhmm || '').split(':').map(Number);
+  return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : NaN;
+}
+
+function fromMin(mins) {
+  return `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+}
+
+// آیکونِ کاشیِ کنارِ عنوانِ فرم: «+» برای موردِ تازه، «مداد» برای ویرایش
+function setFormChip(id, ico) {
+  const use = document.getElementById(id)?.querySelector('use');
+  if (use) use.setAttribute('href', `#i-${ico}`);
+}
+
+// گروهِ رادیویی (چیپ‌ها / کنترلِ قطعه‌ای) با یک ورودیِ مخفیِ هم‌ارزش
+function bindChoiceGroup(radioName, hiddenId, onChange = null) {
+  for (const r of document.querySelectorAll(`input[type="radio"][name="${radioName}"]`)) {
+    r.addEventListener('change', () => {
+      if (!r.checked) return;
+      const hidden = document.getElementById(hiddenId);
+      if (hidden) hidden.value = r.value;
+      if (onChange) onChange(r.value);
+    });
+  }
+}
+
+function syncChoiceGroup(radioName, hiddenId) {
+  const val = document.getElementById(hiddenId)?.value ?? '';
+  for (const r of document.querySelectorAll(`input[type="radio"][name="${radioName}"]`)) r.checked = r.value === val;
+}
+
+// ناحیه‌ی بارگذاری: کلیک، انتخابِ فایل و کشیدن‌ورهاکردن همگی به یک تابع می‌رسند
+function bindDropzone(zoneId, inputId, onFiles) {
+  const zone = document.getElementById(zoneId);
+  const input = document.getElementById(inputId);
+  if (!zone || !input) return;
+  zone.addEventListener('click', () => input.click());
+  input.addEventListener('change', () => { onFiles([...input.files]); input.value = ''; });
+  zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('dropzone--over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('dropzone--over'));
+  zone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    zone.classList.remove('dropzone--over');
+    if (e.dataTransfer?.files.length) onFiles([...e.dataTransfer.files]);
+  });
+}
+
+// پیش‌نمایشِ زنده‌ی درس در فرمِ «درسِ جدید»: رنگ و نامِ همان لحظه
+function syncSubjectPreview() {
+  const card = document.getElementById('subjectPreview');
+  if (!card) return;
+  const color = document.querySelector('input[name="subjectColorOpt"]:checked')?.value || 'lavender';
+  card.className = `subject-card ${subjectClass(color)}`;
+  const name = document.getElementById('subjectName')?.value.trim();
+  const label = document.getElementById('subjectPreviewName');
+  if (label) label.textContent = name || 'نامِ درس';
+}
+
+// لبه‌های محوِ نوارِ تب: فقط سمتِ‌هایی که هنوز زبانه مانده است
+function updateTabFade() {
+  const nav = $('#adminTabs');
+  if (!nav) return;
+  const max = nav.scrollWidth - nav.clientWidth - 1;
+  const hideEnd = max > 0 && Math.abs(nav.scrollLeft) < max;
+  const hideStart = max > 0 && Math.abs(nav.scrollLeft) > 1;
+  nav.classList.toggle('admin-tabs--end', hideEnd && !hideStart);
+  nav.classList.toggle('admin-tabs--start', hideStart && !hideEnd);
+  nav.classList.toggle('admin-tabs--middle', hideStart && hideEnd);
+}
+
+// فایل‌های تازه‌انتخاب‌شده به‌شکلِ چیپ: نام + حجم + دکمه‌ی حذف
+function renderFileChips(rowEl, files, onRemove) {
+  rowEl.textContent = '';
+  for (const [i, file] of files.entries()) {
+    rowEl.append(el('span', { class: 'file-chip' },
+      el('span', { class: 'file-chip__name' }, icon('paperclip'), el('span', { text: file.name, dir: 'auto', title: file.name })),
+      el('span', { class: 'file-chip__size', text: formatSizeFa(file.size) }),
+      el('button', {
+        class: 'file-chip__x', type: 'button', title: `حذف ${file.name}`, 'aria-label': `حذف ${file.name}`,
+        onclick: () => { onRemove(i); },
+      }, icon('x'))));
+  }
+}
+
+// ردیفِ یک پیوستِ موجود (فایل یا لینک) با دکمه‌ی حذف
+function fileRow(f, onDeleted) {
+  const isLink = !!f.url;
+  const isTelegram = !isLink && Boolean(f.telegram_file_id);
+  const link = isLink
+    ? { href: f.url, target: '_blank', rel: 'noopener', title: 'بازکردنِ لینک' }
+    : { href: `${window.__API_BASE__ ?? API_BASE}/api/attachments/${f.id}`, download: f.filename, title: 'دریافتِ فایل' };
+  return el('div', { class: 'admin-row' },
+    el('span', { class: 'row-ico' }, icon(isLink ? 'link' : isTelegram ? 'cloud' : 'archive')),
+    el('div', { class: 'admin-row__main' },
+      el('div', { class: 'admin-row__title' },
+        el('a', { class: 'admin-row__link', ...link }, el('span', { class: 'admin-row__name', text: f.filename, dir: 'auto' }))),
+      el('div', { class: 'admin-row__meta' },
+        el('span', {}, icon(isLink ? 'external-link' : isTelegram ? 'cloud' : 'archive'),
+          isLink ? 'لینکِ بیرونی' : isTelegram ? 'تلگرام' : 'ذخیره‌شده در سایت'),
+        isLink ? null : el('span', {}, icon('file'), formatSizeFa(f.size)))),
+    el('div', { class: 'admin-row__actions' },
+      rowButton('trash', 'حذفِ پیوست', (e) => {
+        const btn = e.currentTarget;
+        confirmDialog(`پیوستِ «${f.filename}» حذف شود؟`, 'حذفِ پیوست').then((ok) => {
+          if (!ok) return;
+          return withBusy(btn, async () => {
+            try {
+              await api(`/api/admin/attachments/${f.id}`, { method: 'DELETE' });
+              toast('پیوست حذف شد.', 'success');
+              onDeleted(f);
+            } catch (err) { toast(err.message, 'error'); }
+          });
+        });
+      }, 'row-btn--danger')));
+}
+
+// سقفِ هر فایل به وضعیتِ انبارِ تلگرام بستگی دارد: با آن ۲۰ مگابایت، بدون آن ۱٫۵ مگابایت
+function fileLimit() {
+  return state.tg?.configured
+    ? { bytes: 20 * 1024 * 1024, label: '۲۰ مگابایت' }
+    : { bytes: 1_500_000, label: '۱٫۵ مگابایت' };
+}
+
+function addHomeworkFiles(files) {
+  const { bytes, label } = fileLimit();
+  for (const f of files) {
+    if (f.size > bytes) { toast(`«${f.name}» بزرگ‌تر از سقفِ ${label} است.`, 'error'); continue; }
+    state.pendingUploads.push(f);
+  }
+  renderPendingUploads();
+}
+
+function addHandoutFiles(files) {
+  const { bytes, label } = fileLimit();
+  for (const f of files) {
+    if (f.size > bytes) { toast(`«${f.name}» بزرگ‌تر از سقفِ ${label} است.`, 'error'); continue; }
+    state.pendingHandoutFiles.push(f);
+  }
+  renderHandoutPending();
+}
+
+// همه‌ی مهلت‌ها (فعال + گذشته/بایگانی‌شده)
+function allTasks() {
+  return [...state.tasks.active, ...state.tasks.expired];
+}
+
+function findTask(id) {
+  return allTasks().find((t) => String(t.id) === String(id)) ?? null;
+}
+
+// اسکرولِ صفحه تا یک عنصر درست زیرِ نوارِ چسبانِ تب‌ها بنشیند (نه پشتِ آن)
+function scrollToUnderTabs(node) {
+  if (!node) return;
+  const nav = $('#adminTabs');
+  const offset = (nav ? nav.offsetHeight : 0) + 20;
+  window.scrollTo({ top: Math.max(0, node.getBoundingClientRect().top + window.scrollY - offset), behavior: 'smooth' });
+}
+
+// زمانِ SQLite («YYYY-MM-DD HH:MM:SS»، به وقتِ UTC و بدونِ نشانه‌ی منطقه) به ISO.
+// بدونِ این، مرورگر آن را به وقتِ محلی می‌خواند و ساعتِ نمایش‌داده‌شده اشتباه می‌شود.
+function utcStamp(v) {
+  if (!v) return '';
+  const s = String(v).trim().replace(' ', 'T');
+  return /(?:Z|[+-]\d{2}:?\d{2})$/i.test(s) ? s : `${s}Z`;
+}
+
+// «YYYY-MM-DD» از اجزای محلیِ یک تاریخ (نه toISOString که با منطقه‌ی زمانیِ مرورگر جابه‌جا می‌شود)
+function localYMD(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+// نشستِ مدیر منقضی شده است (پاسخِ ۴۰۱ پس از ورود): یک‌بار اعلام و بازگشت به صفحه‌ی ورود
+function sessionExpired() {
+  if (sessionExpiredAt || !state.me) return;
+  sessionExpiredAt = Date.now();
+  storeToken(null);
+  toast('نشستِ شما منقضی شده است؛ چند لحظه دیگر به صفحه‌ی ورود برمی‌گردیم.', 'error', 6000);
+  setTimeout(() => location.reload(), 2400);
+}
+
+// نزدیک‌ترین مهلت‌های پیشِ رو به‌شکلِ چیپِ کلیک‌شونده زیرِ متنِ هیرو (کلیک = ویرایشِ همان مهلت)
+function renderHeroNext() {
+  const box = $('#heroNext');
+  if (!box) return;
+  const now = Date.now();
+  const next = state.tasks.active
+    .filter((t) => !t.archived && new Date(t.due_at).getTime() >= now)
+    .sort((a, b) => a.due_at.localeCompare(b.due_at))
+    .slice(0, 3);
+  box.textContent = '';
+  box.hidden = next.length === 0;
+  if (!next.length) return;
+  box.append(el('span', { class: 'hero-next__label' }, icon('hourglass'), 'نزدیک‌ترین مهلت‌ها'));
+  for (const t of next) {
+    const cd = countdown(t.due_at);
+    const urgent = cd.state === 'today' || cd.state === 'tomorrow';
+    box.append(el('button', {
+      class: `hero-chip${urgent ? ' hero-chip--soon' : ''}`,
+      type: 'button',
+      title: `${t.title} — ${formatJalaliDateTime(t.due_at)} (برای ویرایش کلیک کنید)`,
+      onclick: () => editTask(t),
+    },
+    el('b', { text: t.title }),
+    el('span', { text: cd.state === 'today' ? 'امروز' : cd.text })));
+  }
+}
+
+// یک ردیفِ زنگ: شماره | شروع | پایان | حذف، و زیرش مدتِ زنگ و فاصله‌ی تفریحِ تا زنگِ بعد
+function bellRow(b, d, i) {
+  const row = el('div', { class: 'bell-row' }, el('span', { class: 'bell-row__n', text: faDigits(i + 1) }));
+  const sIn = el('input', { class: 'input input--time bell-row__time bell-row__start', type: 'time', value: b.start_time, 'aria-label': `شروعِ زنگِ ${faDigits(i + 1)} ${WEEK_DAY_NAMES[d]}` });
+  const eIn = el('input', { class: 'input input--time bell-row__time bell-row__end', type: 'time', value: b.end_time, 'aria-label': `پایانِ زنگِ ${faDigits(i + 1)} ${WEEK_DAY_NAMES[d]}` });
+  const meta = el('div', { class: 'bell-row__meta' });
+  const del = rowButton('trash', `حذفِ زنگِ ${faDigits(i + 1)} ${WEEK_DAY_NAMES[d]}`, () => {
+    bellsDraft = bellsDraft.filter((x) => x !== b);
+    bellsDirty = true;
+    renderBells();
+  }, 'bell-row__del');
+
+  const paint = () => {
+    const s = toMin(sIn.value);
+    const e = toMin(eIn.value);
+    const bad = !(s < e);
+    sIn.classList.toggle('input--invalid', bad);
+    eIn.classList.toggle('input--invalid', bad);
+    meta.textContent = '';
+    if (bad) {
+      meta.append(el('span', { class: 'bell-row__warn' }, icon('alert'), 'پایان باید بعد از شروع باشد'));
+      return;
+    }
+    const mins = e - s;
+    meta.append(el('span', {}, icon('clock'), el('b', { text: Number.isInteger(mins) ? faDigits(mins) : faDigits(mins.toFixed(1)).replace('.', '٫') }), 'دقیقه'));
+    // فاصله‌ی تفریح تا زنگِ بعدِ همان روز (ردیف‌ها بر اساسِ ساعتِ شروع چیده شده‌اند)
+    const nextStart = row.nextElementSibling?.querySelector('.bell-row__start')?.value;
+    if (nextStart) {
+      const gap = toMin(nextStart) - e;
+      if (gap > 0) meta.append(el('span', {}, icon('coffee'), `تفریحِ ${faDigits(gap)} دقیقه‌ای`));
+      else meta.append(el('span', { class: 'bell-row__warn' }, icon('alert'), 'با زنگِ بعدی هم‌پوشانی دارد'));
+    }
+  };
+  // تغییرِ ساعت: مقدار در پیش‌نویس نوشته می‌شود و همین ردیف و همسایه‌ها (به‌خاطرِ تفریح) تازه می‌شوند؛
+  // کلِ فهرست دوباره ساخته نمی‌شود تا فوکوسِ ورودی از دست نرود
+  const touch = () => {
+    bellsDirty = true;
+    setBellsStatus();
+    paint();
+    row.previousElementSibling?.paint?.();
+    row.nextElementSibling?.paint?.();
+  };
+  sIn.addEventListener('input', () => { if (sIn.value) b.start_time = sIn.value; touch(); });
+  eIn.addEventListener('input', () => { if (eIn.value) b.end_time = eIn.value; touch(); });
+  row.paint = paint;
+  row.append(sIn, eIn, del, meta);
+  paint();
+  return row;
+}
+
+// متنِ کنارِ دکمه‌ی ذخیره: «ذخیره نشده» با نقطه‌ی کهربایی، یا «ذخیره شده»؛ دکمه فقط وقتی تغییری هست فعال است
+function setBellsStatus() {
+  const st = $('#bellsStatus');
+  if (!st) return;
+  st.className = `status-note ${bellsDirty ? 'status-note--dirty' : 'status-note--saved'}`;
+  st.textContent = bellsDirty ? 'تغییرات ذخیره نشده‌اند' : 'زنگ‌ها ذخیره شده‌اند';
+  const save = $('#bellsSave');
+  if (save) save.disabled = !bellsDirty;
+}
+
+// یک درسِ هفته در فهرستِ تکالیف: رنگِ درس، ساعت و زنگ، وضعیتِ تکلیف و دکمه‌های تکلیف/حذف
+function lessonRow(lesson, hwDate, hw) {
+  const cls = subjectClass(subjectOf(lesson.subject_id)?.colorKey);
+  return el('div', { class: `admin-row${cls ? ` ${cls}` : ''}` },
+    el('span', { class: 'row-ico' }, icon('book')),
+    el('div', { class: 'admin-row__main' },
+      el('div', { class: 'admin-row__title' },
+        el('span', { class: 'admin-row__name', text: lesson.subject_name }),
+        lesson.alt_subject_name ? el('span', { class: 'tag tag--accent' }, icon('repeat'), `گردشی با ${lesson.alt_subject_name}`) : null,
+        hw ? el('span', { class: 'tag tag--ok' }, icon('check'), 'تکلیف دارد') : null),
+      el('div', { class: 'admin-row__meta' },
+        el('span', {}, icon('clock'), `${faDigits(lesson.start_time)}–${faDigits(lesson.end_time)}`),
+        el('span', {}, icon('bookmark'), `زنگِ ${faDigits(lesson.period)}`),
+        el('span', {}, icon('clipboard'), hw ? hw.title : 'بدون تکلیف'))),
+    el('div', { class: 'admin-row__actions' },
+      rowButton('clipboard', hw ? 'ویرایشِ تکلیف' : 'ثبتِ تکلیف', () => openHwEditor(lesson, hwDate), 'row-btn--ok'),
+      rowButton('trash', `حذفِ ${lesson.subject_name} از برنامه`, () => deleteLesson(lesson), 'row-btn--danger')));
+}
+
+// مقدارِ فعلیِ فهرست‌های متنیِ ادیتور — برای تشخیصِ «تغییرِ ذخیره‌نشده»
+function hwTextValues() {
+  return ['hwTitleInput', 'hwDesc', 'hwPages', 'hwInstructions', 'hwNotes'].map((id) => document.getElementById(id).value);
+}
+
+// بستنِ ادیتورِ تکلیف (دکمه، کلیکِ بیرون، Escape): اگر چیزی تغییر کرده و ذخیره نشده، یک‌بار تأیید گرفته می‌شود
+function requestCloseHw() {
+  const base = state.hwLoaded;
+  const changed = base
+    ? hwTextValues().some((v, i) => v !== base[i]) || state.pendingUploads.length > 0
+    : false;
+  if (!changed) {
+    closeOverlay($('#hwOverlay'));
+    return;
+  }
+  confirmDialog('متنِ تکلیف یا پیوست‌هایش تغییر کرده و هنوز ذخیره نشده است. این پنجره بسته شود و تغییرات کنار برود؟', 'بستنِ بدونِ ذخیره')
+    .then((ok) => {
+      if (!ok) return;
+      // پاسخِ درخواستِ در جریانِ همین ادیتور هم دیگر به فرم نوشته نشود
+      hwEditorSeq += 1;
+      closeOverlay($('#hwOverlay'));
+    });
+}
+
+// آیا مهلت در گروهِ «گذشته و بایگانی‌شده» می‌نشیند؟
+function isPastTask(task) {
+  return Boolean(task.archived) || countdown(task.due_at).state === 'passed';
+}
+
+// یک مهلت در فهرست‌ها: آیکونِ نوع، برچسبِ اولویت، تاریخ شمسی و شمارشِ معکوسِ رنگ‌دار.
+// before (اختیاری): پیش از ویرایش/حذف اجرا می‌شود — برای بستنِ شیتِ روزِ تقویم
+function taskRow(t, before = null) {
+  const cd = countdown(t.due_at);
+  const past = isPastTask(t);
+  const cls = subjectClass(subjectOf(t.subject_id)?.colorKey);
+  const urgent = cd.state === 'today' || cd.state === 'tomorrow';
+  const act = (fn) => () => { if (before) before(); fn(); };
+  return el('div', { class: `admin-row${past ? ' admin-row--muted' : ''}${cls ? ` ${cls}` : ''}` },
+    el('span', { class: 'row-ico' }, icon(KIND_ICONS_SVG[t.kind] || 'hourglass')),
+    el('div', { class: 'admin-row__main' },
+      el('div', { class: 'admin-row__title' },
+        el('span', { class: 'admin-row__name', text: t.title }),
+        PRIORITY_TAG[t.priority] ? el('span', { class: `tag ${PRIORITY_TAG[t.priority][0]}` }, PRIORITY_TAG[t.priority][1]) : null,
+        t.archived ? el('span', { class: 'tag' }, 'بایگانی‌شده') : null),
+      el('div', { class: 'admin-row__meta' },
+        el('span', {}, icon('calendar'), formatJalaliDateTime(t.due_at)),
+        t.subject_name ? el('span', {}, icon('book'), t.subject_name) : null,
+        past ? null : el('span', { class: `tag${urgent ? ' tag--danger' : cd.state === 'soon' ? ' tag--warn' : ''}` },
+          icon(urgent ? 'alert' : 'hourglass'),
+          cd.state === 'today' ? 'امروز' : cd.text))),
+    el('div', { class: 'admin-row__actions' },
+      rowButton('edit', 'ویرایشِ مهلت', act(() => editTask(t))),
+      rowButton(t.archived ? 'play' : 'archive', t.archived ? 'بازگردانی از آرشیو' : 'بایگانی',
+        (e) => { if (before) before(); archiveTask(t, e.currentTarget); }, t.archived ? 'row-btn--ok' : ''),
+      rowButton('trash', 'حذفِ مهلت', act(() => deleteTask(t)), 'row-btn--danger')));
+}
+
+function apiKeyRow(k) {
+  const scopeFa = k.scopes.map((s) => API_SCOPE_FA[s] ?? s).join(' + ');
+  const used = k.requests
+    ? `${faDigits(k.requests)} درخواست${k.last_used_at ? ` · آخرین استفاده: ${formatJalaliDateTime(utcStamp(k.last_used_at))}` : ''}`
+    : 'هنوز استفاده نشده است';
+  return el('div', { class: `admin-row${k.active ? '' : ' admin-row--muted'}` },
+    el('span', { class: 'row-ico' }, icon('key')),
+    el('div', { class: 'admin-row__main' },
+      el('div', { class: 'admin-row__title' },
+        el('span', { class: 'admin-row__name', text: k.label }),
+        el('span', { class: `tag${k.active ? ' tag--ok' : ''}`, text: k.active ? 'فعال' : 'از کار افتاده' }),
+        el('span', { class: 'tag tag--accent', text: scopeFa })),
+      el('div', { class: 'admin-row__meta' },
+        el('span', { class: 'admin-row__mono', dir: 'ltr', text: k.key_prefix }),
+        el('span', {}, icon('send'), used),
+        k.created_at ? el('span', {}, icon('calendar'), `ساخته‌شده: ${formatJalaliDateTime(utcStamp(k.created_at))}`) : null)),
+    el('div', { class: 'admin-row__actions' },
+      rowButton(k.active ? 'pause' : 'play', k.active ? 'از کار انداختنِ کلید' : 'فعال‌کردنِ کلید',
+        (e) => toggleApiKey(k, e.currentTarget), k.active ? '' : 'row-btn--ok'),
+      rowButton('trash', 'حذفِ کلید', () => deleteApiKey(k), 'row-btn--danger')));
+}
+
+// کلیدِ خام فقط همین یک‌بار نشان داده می‌شود — بعدش فقط هش در دیتابیس است
+function showNewApiKey(rawKey) {
+  const box = $('#apiKeyNew');
+  box.textContent = '';
+  const input = el('input', {
+    class: 'input input--mono', dir: 'ltr', readonly: '', value: rawKey,
+    'aria-label': 'کلیدِ تازه‌ساخته‌شده', spellcheck: 'false',
+  });
+  input.addEventListener('focus', () => input.select());
+  box.append(
+    el('p', { class: 'key-reveal__note' }, icon('check-circle'),
+      el('span', {}, 'کلید ساخته شد و فقط همین یک‌بار نمایش داده می‌شود. کپی‌اش کنید و جایی امن نگه دارید:')),
+    el('div', { class: 'key-reveal__row' },
+      input,
+      el('button', {
+        class: 'btn btn--primary btn--sm', type: 'button',
+        onclick: async () => {
+          try {
+            await navigator.clipboard.writeText(rawKey);
+            toast('کلید کپی شد.', 'success');
+          } catch {
+            // مرورگرهای قدیمی یا صفحه‌ی بدونِ HTTPS: راهِ جایگزین
+            input.select();
+            const legacyOk = document.execCommand('copy');
+            toast(legacyOk ? 'کلید کپی شد.' : 'کپی خودکار ممکن نشد — متن را انتخاب و کپی کنید.', legacyOk ? 'success' : 'info');
+          }
+        },
+      }, icon('copy'), el('span', { text: 'کپی' })),
+      el('button', {
+        class: 'btn btn--ghost btn--sm', type: 'button',
+        onclick: () => { box.classList.add('hidden'); box.textContent = ''; },
+      }, 'بستن')));
+  box.classList.remove('hidden');
+}
+
+function annRow(a) {
+  return el('div', { class: 'admin-row' },
+    el('span', { class: 'row-ico' }, icon('megaphone')),
+    el('div', { class: 'admin-row__main' },
+      el('div', { class: 'admin-row__title' },
+        a.pinned ? el('span', { class: 'tag tag--pin' }, icon('bookmark'), 'سنجاق‌شده') : null,
+        el('span', { class: 'admin-row__name', text: a.title })),
+      el('p', { class: 'admin-row__excerpt', text: a.body }),
+      el('div', { class: 'admin-row__meta' },
+        el('span', {}, icon('clock'), formatJalaliDateTime(utcStamp(a.published_at))),
+        a.attachment_count ? el('span', {}, icon('paperclip'), `${faDigits(a.attachment_count)} پیوست`) : null)),
+    el('div', { class: 'admin-row__actions' },
+      rowButton('edit', 'ویرایشِ اطلاعیه', () => editAnn(a)),
+      rowButton('trash', 'حذفِ اطلاعیه', () => deleteAnn(a), 'row-btn--danger')));
+}
+
+// یک جزوه در فهرست: رنگِ درسِ آن، شمارِ فایل‌ها و هشدارِ «بدون فایل»
+function handoutRow(h) {
+  const cls = subjectClass(h.color_key || subjectOf(h.subject_id)?.colorKey);
+  return el('div', { class: `admin-row${cls ? ` ${cls}` : ''}` },
+    el('span', { class: 'row-ico' }, icon('book')),
+    el('div', { class: 'admin-row__main' },
+      el('div', { class: 'admin-row__title' },
+        el('span', { class: 'admin-row__name', text: h.title }),
+        h.subject_name ? el('span', { class: 'tag tag--accent', text: h.subject_name }) : null,
+        h.attachment_count ? null : el('span', { class: 'tag tag--warn' }, icon('alert'), 'بدون فایل')),
+      h.description ? el('p', { class: 'admin-row__excerpt', text: h.description }) : null,
+      el('div', { class: 'admin-row__meta' },
+        el('span', {}, icon('clock'), `آخرین تغییر: ${formatJalaliDateTime(utcStamp(h.updated_at))}`),
+        el('span', {}, icon('paperclip'), h.attachment_count ? `${faDigits(h.attachment_count)} فایل` : 'فایلی ندارد'))),
+    el('div', { class: 'admin-row__actions' },
+      rowButton('edit', 'ویرایشِ جزوه', () => editHandout(h)),
+      rowButton('trash', 'حذفِ جزوه', () => deleteHandout(h), 'row-btn--danger')));
+}
+
+// یک بخش از شیتِ روز: عنوان با آیکون + محتوا
+function daySection(ico, title, ...body) {
+  const block = el('div', { class: 'detail-block' });
+  const head = el('p', { class: 'detail-block__title' },
+    el('span', { class: 'detail-block__icon', 'aria-hidden': 'true' }, icon(ico)), title);
+  block.append(head, ...body);
+  return block;
+}
+
 // ---------- tabs ----------
 function switchTab(name) {
-  for (const btn of document.querySelectorAll('.admin-tab')) {
-    const active = btn.dataset.tab === name;
+  const tabs = [...document.querySelectorAll('.admin-tab')];
+  const target = tabs.find((b) => b.dataset.tab === name);
+  if (!target) return;
+  for (const btn of tabs) {
+    const active = btn === target;
     btn.classList.toggle('admin-tab--active', active);
     btn.setAttribute('aria-selected', String(active));
+    btn.tabIndex = active ? 0 : -1;
   }
   for (const panel of document.querySelectorAll('.admin-panel')) {
     panel.classList.toggle('hidden', panel.id !== `tab-${name}`);
   }
+  try { sessionStorage.setItem('classhub_admin_tab', name); } catch { /* private mode */ }
   // کلیدها هر بار موقع ورود به تب تازه می‌شوند (مصرف/آخرین استفاده)
   if (name === 'apikeys') refreshApiKeys().catch(() => {});
   // در صفحه‌های باریک، نوارِ تب افقی اسکرول می‌کند؛ زبانه‌ی فعال کامل دیده شود
   // (فقط جابه‌جاییِ افقیِ خودِ نوار: block 'nearest' صفحه را عمودی نمی‌برد)
-  const active = document.querySelector(`.admin-tab[data-tab="${name}"]`);
-  if (active) active.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  // اگر مدیر پایینِ تبِ قبلی بوده، سربرگِ تبِ تازه زیرِ نوارِ چسبان پنهان نشود
+  const panel = document.getElementById(`tab-${name}`);
+  const nav = $('#adminTabs');
+  if (panel && nav) {
+    const gap = panel.getBoundingClientRect().top - nav.getBoundingClientRect().bottom;
+    if (gap < -8) window.scrollBy({ top: gap - 12, behavior: 'smooth' });
+  }
+  updateTabFade();
 }
 
 // ---------- boot ----------
@@ -1909,51 +2631,84 @@ function syncHeaderHeight() {
 async function boot() {
   syncHeaderHeight();
   window.addEventListener('resize', syncHeaderHeight);
+  // با آماده‌شدنِ فونت‌ها ارتفاعِ هدر ممکن است کمی تغییر کند
+  document.fonts?.ready.then(syncHeaderHeight).catch(() => {});
   $('#brandDate').textContent = formatJalali(tehranLocalDate(), { withWeekday: true });
   initMirrorOriginPicker();
-  // روی آینه، دکمه‌ی 🏠 باید به صفحه‌ی دانش‌آموزِ خودِ آینه برگردد نه /
+  // روی آینه، دکمه‌ی خانه باید به صفحه‌ی دانش‌آموزِ خودِ آینه برگردد نه /
   // (روی github.io ریشه‌ی / مال نام کاربری است و ۴۰۴ می‌شود).
   if (IS_MIRROR && $('#homeLink')) {
     $('#homeLink').href = '../';
   }
+  updateTabFade();
   const authed = await checkAuth();
-  if (authed) showAdmin();
-  else {
-    // check if bootstrap needed (no admin exists yet)
-    try {
-      const need = await api('/api/admin/auth/status');
-      if (need.bootstrapRequired) {
-        $('#loginSub').textContent = 'نخستین بار: حساب مدیر کلاس را بسازید';
-        $('#loginSubmit').textContent = 'ساخت حساب مدیر';
-        $('#loginForm').dataset.mode = 'bootstrap';
-        $('#loginUser').setAttribute('autocomplete', 'new-username');
-        $('#loginPass').setAttribute('autocomplete', 'new-password');
-        const hint = $('#loginHint');
-        hint.textContent = 'نام کاربری و گذرواژه (حداقل ۸ نویسه) انتخاب کنید.';
-      }
-    } catch { /* default login mode */ }
+  if (authed) {
+    showAdmin();
+    return;
   }
+  // نصبِ تازه: هنوز مدیری وجود ندارد
+  try {
+    const need = await api('/api/admin/auth/status');
+    if (need.bootstrapRequired) {
+      $('#loginSub').textContent = 'نخستین بار: حسابِ مدیرِ کلاس را بسازید';
+      $('#loginSubmitText').textContent = 'ساختِ حسابِ مدیر';
+      $('#loginForm').dataset.mode = 'bootstrap';
+      $('#loginUser').setAttribute('autocomplete', 'new-username');
+      $('#loginPass').setAttribute('autocomplete', 'new-password');
+      const hint = $('#loginHint');
+      hint.className = 'form-alert form-alert--info';
+      hint.textContent = 'یک نامِ کاربری و گذرواژه (دستِ کم ۸ نویسه) انتخاب کنید.';
+    }
+  } catch { /* default login mode */ }
 }
 
+// ---------- اتصالِ رویدادها ----------
+// ورود / ساختِ حسابِ نخست: بررسیِ سمتِ کاربر پیش از ارسال؛ پیامِ خطا زیرِ فرم و پیامِ کوتاه
 $('#loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const btn = $('#loginSubmit');
-  btn.disabled = true;
-  try {
-    if ($('#loginForm').dataset.mode === 'bootstrap') {
-      await api('/api/admin/auth/bootstrap', {
-        method: 'POST',
-        body: { username: $('#loginUser').value.trim(), password: $('#loginPass').value },
-      });
+  const form = e.currentTarget;
+  const hint = $('#loginHint');
+  const username = $('#loginUser').value.trim();
+  const password = $('#loginPass').value;
+  const bootstrap = form.dataset.mode === 'bootstrap';
+  hint.className = 'form-alert';
+  if (!username || !password) {
+    hint.textContent = 'نامِ کاربری و گذرواژه را بنویسید.';
+    $(username ? '#loginPass' : '#loginUser').focus();
+    return;
+  }
+  if (bootstrap && (username.length < 3 || password.length < 8)) {
+    hint.textContent = `نامِ کاربری دستِ کم ۳ نویسه و گذرواژه دستِ کم ۸ نویسه باشد (گذرواژه اکنون ${faDigits(password.length)} نویسه است).`;
+    $(username.length < 3 ? '#loginUser' : '#loginPass').focus();
+    return;
+  }
+  await withBusy($('#loginSubmit'), async () => {
+    try {
+      if (bootstrap) {
+        await api('/api/admin/auth/bootstrap', { method: 'POST', body: { username, password } });
+      }
+      await handleLoginInner();
+    } catch (err) {
+      toast(err.message, 'error');
+      hint.textContent = err.message;
     }
-    await handleLoginInner();
-  } catch (err) {
-    toast(err.message, 'error');
-    $('#loginHint').textContent = err.message;
-  } finally { btn.disabled = false; }
+  });
 });
 
-// wire events
+// نمایش/پنهان‌کردنِ گذرواژه: آیکون و برچسبِ دسترس‌پذیر با حالت هم‌گام می‌مانند
+$('#loginToggle').addEventListener('click', (e) => {
+  const btn = e.currentTarget;
+  const input = $('#loginPass');
+  const show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  btn.querySelector('use')?.setAttribute('href', show ? '#i-eye-off' : '#i-eye');
+  btn.setAttribute('aria-pressed', String(show));
+  const label = show ? 'پنهان‌کردنِ گذرواژه' : 'نمایشِ گذرواژه';
+  btn.setAttribute('aria-label', label);
+  btn.title = label;
+  input.focus({ preventScroll: true });
+});
+
 $('#logoutBtn').addEventListener('click', handleLogout);
 $('#gridSave').addEventListener('click', saveGrid);
 $('#bellsSave').addEventListener('click', saveBells);
@@ -1962,7 +2717,16 @@ $('#weekNext')?.addEventListener('click', () => setFocusWeek(shiftSaturday(1)));
 $('#weekToday')?.addEventListener('click', () => setFocusWeek(calendarSaturday()));
 $('#weekHintGo')?.addEventListener('click', () => setFocusWeek(shiftSaturday(1)));
 $('#bellsTemplate').addEventListener('click', bellsTemplate);
-$('#bellsReset').addEventListener('click', () => { bellsDraft = null; bellsDirty = false; renderBells(); });
+// «بازخوانی» پیش‌نویسِ ذخیره‌نشده را دور می‌ریزد: اگر تغییری هست، پیش از آن تأیید گرفته می‌شود
+$('#bellsReset').addEventListener('click', async () => {
+  if (bellsDirty) {
+    const ok = await confirmDialog('تغییراتِ ذخیره‌نشده‌ی زنگ‌ها کنار بگذاشته شود و زنگ‌های ذخیره‌شده دوباره خوانده شوند؟', 'بازخوانیِ زنگ‌ها');
+    if (!ok) return;
+  }
+  bellsDraft = null;
+  bellsDirty = false;
+  renderBells();
+});
 $('#taskForm').addEventListener('submit', submitTask);
 $('#taskReset').addEventListener('click', resetTaskForm);
 $('#annForm').addEventListener('submit', submitAnn);
@@ -1971,60 +2735,74 @@ $('#subjectForm').addEventListener('submit', submitSubject);
 $('#apiKeyForm').addEventListener('submit', submitApiKeyForm);
 $('#settingsForm').addEventListener('submit', submitSettings);
 $('#tgForm').addEventListener('submit', submitTgForm);
-$('#tgDiscover').addEventListener('click', tgDiscover);
-$('#tgTest').addEventListener('click', tgTest);
-$('#tgDisable').addEventListener('click', tgDisable);
-$('#hwForm').addEventListener('submit', submitHomework);
-$('#hwDelete').addEventListener('click', deleteHomework);
-$('#hwClose').addEventListener('click', () => closeOverlay($('#hwOverlay')));
-$('#dayClose').addEventListener('click', () => closeOverlay($('#dayOverlay')));
-$('#dayOverlay').addEventListener('mousedown', (e) => {
-  if (e.target === $('#dayOverlay')) closeOverlay($('#dayOverlay'));
-});
-$('#hwOverlay').addEventListener('mousedown', (e) => {
-  if (e.target === $('#hwOverlay')) closeOverlay($('#hwOverlay'));
-});
-$('#hwAddFile').addEventListener('click', () => $('#hwFile').click());
-// سقف فایل: با انبار تلگرام ۲۰ مگ، بدون آن ۱.۵ مگ (دیتابیس) — پویا از state.tg
-$('#hwFile').addEventListener('change', () => {
-  const maxBytes = state.tg?.configured ? 20 * 1024 * 1024 : 1_500_000;
-  const maxLabel = state.tg?.configured ? '۲۰ مگابایت' : '۱.۵ مگابایت';
-  for (const f of $('#hwFile').files) {
-    if (f.size > maxBytes) { toast(`«${f.name}» بزرگ‌تر از ${maxLabel} است.`, 'error'); continue; }
-    state.pendingUploads.push(f);
-  }
-  $('#hwFile').value = '';
-  renderPendingUploads();
-});
-
-$('#handoutForm').addEventListener('submit', submitHandout);
-$('#uploadCancel').addEventListener('click', () => activeUploadXhr?.abort());
-$('#handoutReset').addEventListener('click', resetHandoutForm);
-$('#handoutAddFile').addEventListener('click', () => $('#handoutFile').click());
-// سقف فایل جزوه: با انبار تلگرام ۲۰ مگ، بدون آن ۱.۵ مگ — پویا از state.tg
-$('#handoutFile').addEventListener('change', () => {
-  const maxBytes = state.tg?.configured ? 20 * 1024 * 1024 : 1_500_000;
-  const maxLabel = state.tg?.configured ? '۲۰ مگابایت' : '۱.۵ مگابایت';
-  for (const f of $('#handoutFile').files) {
-    if (f.size > maxBytes) { toast(`«${f.name}» بزرگ‌تر از ${maxLabel} است.`, 'error'); continue; }
-    state.pendingHandoutFiles.push(f);
-  }
-  $('#handoutFile').value = '';
-  renderHandoutPending();
-});
-
-for (const btn of document.querySelectorAll('.admin-tab')) {
-  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
-}
-
+$('#tgDiscover').addEventListener('click', (e) => tgDiscover(e.currentTarget));
+$('#tgTest').addEventListener('click', (e) => tgTest(e.currentTarget));
+$('#tgDisable').addEventListener('click', (e) => tgDisable(e.currentTarget));
 $('#rotationFlip').addEventListener('click', flipRotation);
 
+// ادیتورِ تکلیف و شیتِ روز
+$('#hwForm').addEventListener('submit', submitHomework);
+$('#hwDelete').addEventListener('click', deleteHomework);
+$('#hwClose').addEventListener('click', requestCloseHw);
+$('#dayClose').addEventListener('click', () => closeOverlay($('#dayOverlay')));
+$('#dayOverlay').addEventListener('mousedown', (e) => {
+  if (e.target === e.currentTarget) closeOverlay($('#dayOverlay'));
+});
+$('#hwOverlay').addEventListener('mousedown', (e) => {
+  if (e.target === e.currentTarget) requestCloseHw();
+});
+$('#uploadCancel').addEventListener('click', () => activeUploadXhr?.abort());
+$('#handoutForm').addEventListener('submit', submitHandout);
+$('#handoutReset').addEventListener('click', resetHandoutForm);
+// ناحیه‌های بارگذاری: کلیک، انتخابِ فایل و کشیدن‌ورهاکردن (سقفِ هر فایل در addHomeworkFiles/addHandoutFiles)
+bindDropzone('hwAddFile', 'hwFile', addHomeworkFiles);
+bindDropzone('handoutAddFile', 'handoutFile', addHandoutFiles);
+// رهاکردنِ فایل بیرون از ناحیه‌ی بارگذاری نباید باعث شود مرورگر فایل را باز کند
+for (const ev of ['dragover', 'drop']) {
+  document.addEventListener(ev, (e) => {
+    if (e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files')) e.preventDefault();
+  });
+}
+
+// گروه‌های انتخابی (چیپ‌ها و کنترلِ قطعه‌ای) با ورودیِ مخفیِ هم‌ارزش در فرم
+bindChoiceGroup('taskKindOpt', 'taskKind');
+bindChoiceGroup('taskPriorityOpt', 'taskPriority');
+bindChoiceGroup('apiKeyScopeOpt', 'apiKeyScopes');
+bindChoiceGroup('subjectColorOpt', 'subjectColor', syncSubjectPreview);
+$('#subjectName')?.addEventListener('input', syncSubjectPreview);
+
+// کاشی‌های آمارِ هیرو: میان‌بُر به تبِ مربوط
+for (const tile of document.querySelectorAll('[data-goto]')) {
+  tile.addEventListener('click', () => switchTab(tile.dataset.goto));
+}
+
+// تب‌ها: کلیک، پیمایشِ صفحه‌کلید (در چیدمانِ راست‌به‌چپ فلشِ چپ = تبِ بعدی) و محوِ لبه‌ها
+const adminTabButtons = [...document.querySelectorAll('.admin-tab')];
+adminTabButtons.forEach((btn, i) => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  btn.addEventListener('keydown', (e) => {
+    let next = -1;
+    if (e.key === 'ArrowLeft') next = (i + 1) % adminTabButtons.length;
+    else if (e.key === 'ArrowRight') next = (i - 1 + adminTabButtons.length) % adminTabButtons.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = adminTabButtons.length - 1;
+    if (next < 0) return;
+    e.preventDefault();
+    adminTabButtons[next].focus();
+    switchTab(adminTabButtons[next].dataset.tab);
+  });
+});
+$('#adminTabs')?.addEventListener('scroll', updateTabFade, { passive: true });
+window.addEventListener('resize', updateTabFade);
+
+// Escape: اولِ دیالوگِ تأیید بسته می‌شود (نه شیتِ زیرش)؛ بعدِ ادیتورِ تکلیف (با تأییدِ تغییرات)، بعدِ شیتِ روز
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') {
-    if (!$('#hwOverlay').hidden) closeOverlay($('#hwOverlay'));
-    if (!$('#dayOverlay').hidden) closeOverlay($('#dayOverlay'));
-    if (!$('#confirmOverlay').hidden) $('#confirmNo').click();
-  }
+  if (e.key !== 'Escape') return;
+  const confirm = $('#confirmOverlay');
+  if (confirm && !confirm.hidden) { $('#confirmNo').click(); return; }
+  if (!$('#uploadOverlay').hidden) return;
+  if (!$('#hwOverlay').hidden) { requestCloseHw(); return; }
+  if (!$('#dayOverlay').hidden) closeOverlay($('#dayOverlay'));
 });
 
 initCalendar();

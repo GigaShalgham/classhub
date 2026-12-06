@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#F4F6FA">
   <meta name="robots" content="noindex, nofollow">
   <title>مدیریت کلاس | درس من</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚙️</text></svg>">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%2322385C'/><g fill='none' stroke='%23fff' stroke-width='6' stroke-linecap='round' stroke-linejoin='round' transform='translate(22 22) scale(2.33)'><rect x='3' y='11' width='18' height='11' rx='2' ry='2'/><path d='M7 11V7a5 5 0 0 1 10 0v4'/></g></svg>">
   <link rel="preload" href="/fonts/Vazirmatn-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/Estedad-ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/style.css">
@@ -25,507 +25,756 @@
       <div class="header-spacer"></div>
       <div class="header-actions">
         <a class="icon-btn" href="/" id="homeLink" aria-label="بازگشت به سایت کلاس" title="بازگشت به سایت کلاس"><svg class="i"><use href="#i-home"/></svg></a>
-        <button class="icon-btn" id="logoutBtn" aria-label="خروج" title="خروج"><svg class="i"><use href="#i-log-out"/></svg></button>
+        <button class="icon-btn icon-btn--danger" id="logoutBtn" aria-label="خروج" title="خروج"><svg class="i"><use href="#i-log-out"/></svg></button>
       </div>
     </div>
   </header>
 
   <main class="container">
-    <!-- login / bootstrap view -->
+    <!-- ورود / ساختِ حسابِ نخست -->
     <div class="admin-enter" id="loginView">
       <div class="login-card">
-        <div class="login-card__logo" aria-hidden="true"><svg class="i"><use href="#i-lock"/></svg></div>
-        <h1 class="login-card__title">ورود مدیر کلاس</h1>
-        <p class="login-card__sub" id="loginSub">این بخش مخصوص سرِ کلاس است</p>
-        <form id="loginForm" novalidate>
-          <div class="field">
-            <label class="field__label" for="loginUser">نام کاربری</label>
-            <input class="input" id="loginUser" autocomplete="username" placeholder="نام کاربری" required>
-          </div>
-          <div class="field">
-            <label class="field__label" for="loginPass">گذرواژه</label>
-            <input class="input" id="loginPass" type="password" autocomplete="current-password" placeholder="••••••••" required>
-          </div>
-          <div class="btn-row">
-            <button class="btn btn--primary" type="submit" id="loginSubmit" style="flex:1;">ورود</button>
-          </div>
-          <p class="field__hint" style="margin-top:12px;" id="loginHint"></p>
-        </form>
+        <div class="login-card__top">
+          <div class="login-card__logo" aria-hidden="true"><svg class="i"><use href="#i-lock"/></svg></div>
+          <h1 class="login-card__title">ورود مدیر کلاس</h1>
+          <p class="login-card__sub" id="loginSub">این بخش مخصوص سرِ کلاس است.</p>
+        </div>
+        <div class="login-card__body">
+          <form id="loginForm" novalidate>
+            <div class="field">
+              <label class="field__label" for="loginUser">نام کاربری</label>
+              <div class="input-wrap">
+                <span class="input-wrap__lead" aria-hidden="true"><svg class="i"><use href="#i-user"/></svg></span>
+                <input class="input" id="loginUser" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+              </div>
+            </div>
+            <div class="field">
+              <label class="field__label" for="loginPass">گذرواژه</label>
+              <div class="input-wrap input-wrap--btn">
+                <span class="input-wrap__lead" aria-hidden="true"><svg class="i"><use href="#i-key"/></svg></span>
+                <input class="input" id="loginPass" type="password" autocomplete="current-password" required>
+                <button class="input-wrap__btn" id="loginToggle" type="button" aria-label="نمایش گذرواژه" aria-pressed="false" title="نمایش گذرواژه"><svg class="i"><use href="#i-eye"/></svg></button>
+              </div>
+            </div>
+            <p class="form-alert" id="loginHint"></p>
+            <button class="btn btn--primary btn--block" type="submit" id="loginSubmit"><svg class="i"><use href="#i-log-in"/></svg><span id="loginSubmitText">ورود</span></button>
+          </form>
+        </div>
+        <div class="login-card__foot">
+          <svg class="i"><use href="#i-info"/></svg>
+          تغییراتِ شما بلافاصله برای کلِ کلاس نمایش داده می‌شود.
+        </div>
       </div>
     </div>
 
-    <!-- admin dashboard -->
+    <!-- داشبورد مدیریت -->
     <div id="adminView" class="hidden">
-      <div class="page-hero admin-hero">
-        <div class="admin-hero__head">
-          <div class="admin-hero__badge" aria-hidden="true"><svg class="i"><use href="#i-sliders"/></svg></div>
-          <div class="admin-hero__name">مدیریت درس من<small id="adminHeroSub">خوش آمدید! تغییرات بلافاصله برای کل کلاس نمایش داده می‌شود.</small></div>
+      <div class="page-hero page-hero--dark admin-hero">
+        <div class="hero-copy">
+          <p class="page-hero__eyebrow"><svg class="i"><use href="#i-book"/></svg><span class="page-hero__eyebrow-text" id="adminHeroClass">پنل مدیریت</span></p>
+          <h1 class="page-hero__title">مدیریت کلاس</h1>
+          <p class="page-hero__sub" id="adminHeroSub">در حال خواندنِ اطلاعاتِ کلاس…</p>
+          <div class="hero-next" id="heroNext"></div>
         </div>
-        <div class="admin-hero__stats" id="adminHeroStats">
-          <div class="stat-tile">
-            <div class="stat-tile__top"><span class="stat-tile__icon"><svg class="i"><use href="#i-calendar"/></svg></span><span class="stat-tile__value"><b id="statLessons">—</b><span class="stat-tile__unit">درس</span></span></div>
-            <div class="stat-tile__label">در هفته‌ی فعال</div>
-          </div>
-          <div class="stat-tile">
-            <div class="stat-tile__top"><span class="stat-tile__icon"><svg class="i"><use href="#i-clipboard"/></svg></span><span class="stat-tile__value"><b id="statHomework">—</b><span class="stat-tile__unit">تکلیف</span></span></div>
-            <div class="stat-tile__label">ثبت‌شده برای این هفته</div>
-          </div>
-          <div class="stat-tile">
-            <div class="stat-tile__top"><span class="stat-tile__icon"><svg class="i"><use href="#i-hourglass"/></svg></span><span class="stat-tile__value"><b id="statTasks">—</b><span class="stat-tile__unit">مهلت</span></span></div>
-            <div class="stat-tile__label">فعال برای دانش‌آموزان</div>
-          </div>
-          <div class="stat-tile">
-            <div class="stat-tile__top"><span class="stat-tile__icon"><svg class="i"><use href="#i-megaphone"/></svg></span><span class="stat-tile__value"><b id="statAnns">—</b><span class="stat-tile__unit">اطلاعیه</span></span></div>
-            <div class="stat-tile__label">منتشرشده</div>
-          </div>
+        <div class="hero-stats" id="adminHeroStats">
+          <button class="stat-tile stat-tile--btn" type="button" data-goto="lessons" aria-label="درس‌های هفته — رفتن به برنامه">
+            <span class="stat-tile__top"><span class="stat-tile__icon"><svg class="i"><use href="#i-calendar"/></svg></span><span class="stat-tile__value"><b id="statLessons">—</b><span class="stat-tile__unit">درس</span></span></span>
+            <span class="stat-tile__label"><span class="stat-tile__full">در هفته‌ی جاری</span><span class="stat-tile__short">در هفته</span></span>
+          </button>
+          <button class="stat-tile stat-tile--btn" type="button" data-goto="lessons" aria-label="تکالیفِ این هفته — رفتن به برنامه">
+            <span class="stat-tile__top"><span class="stat-tile__icon"><svg class="i"><use href="#i-clipboard"/></svg></span><span class="stat-tile__value"><b id="statHomework">—</b><span class="stat-tile__unit">تکلیف</span></span></span>
+            <span class="stat-tile__label"><span class="stat-tile__full">ثبت‌شده برای این هفته</span><span class="stat-tile__short">این هفته</span></span>
+          </button>
+          <button class="stat-tile stat-tile--btn" type="button" data-goto="tasks" aria-label="مهلت‌های فعال — رفتن به مهلت‌ها">
+            <span class="stat-tile__top"><span class="stat-tile__icon"><svg class="i"><use href="#i-hourglass"/></svg></span><span class="stat-tile__value"><b id="statTasks">—</b><span class="stat-tile__unit">مهلت</span></span></span>
+            <span class="stat-tile__label"><span class="stat-tile__full">فعال برای دانش‌آموزان</span><span class="stat-tile__short">فعال</span></span>
+          </button>
+          <button class="stat-tile stat-tile--btn" type="button" data-goto="announcements" aria-label="اطلاعیه‌های منتشرشده — رفتن به اطلاعیه‌ها">
+            <span class="stat-tile__top"><span class="stat-tile__icon"><svg class="i"><use href="#i-megaphone"/></svg></span><span class="stat-tile__value"><b id="statAnns">—</b><span class="stat-tile__unit">اطلاعیه</span></span></span>
+            <span class="stat-tile__label"><span class="stat-tile__full">منتشرشده برای کلاس</span><span class="stat-tile__short">منتشرشده</span></span>
+          </button>
         </div>
       </div>
 
       <nav class="admin-tabs" id="adminTabs" role="tablist" aria-label="بخش‌های مدیریت">
-        <button class="admin-tab admin-tab--active" data-tab="lessons" role="tab" aria-selected="true" type="button"><svg class="i"><use href="#i-calendar"/></svg>برنامه و تکالیف</button>
-        <button class="admin-tab" data-tab="bells" role="tab" aria-selected="false" type="button"><svg class="i"><use href="#i-bell"/></svg>زنگ‌ها</button>
-        <button class="admin-tab" data-tab="calendar" role="tab" aria-selected="false" type="button"><svg class="i"><use href="#i-grid"/></svg>تقویم ماهانه</button>
-        <button class="admin-tab" data-tab="tasks" role="tab" aria-selected="false" type="button"><svg class="i"><use href="#i-hourglass"/></svg>مهلت‌ها</button>
-        <button class="admin-tab" data-tab="announcements" role="tab" aria-selected="false" type="button"><svg class="i"><use href="#i-megaphone"/></svg>اطلاعیه‌ها</button>
-        <button class="admin-tab" data-tab="handouts" role="tab" aria-selected="false" type="button"><svg class="i"><use href="#i-book"/></svg>جزوات و تمارین</button>
-        <button class="admin-tab" data-tab="subjects" role="tab" aria-selected="false" type="button"><svg class="i"><use href="#i-layers"/></svg>درس‌ها</button>
-        <button class="admin-tab" data-tab="apikeys" role="tab" aria-selected="false" type="button"><svg class="i"><use href="#i-key"/></svg>کلیدهای API</button>
-        <button class="admin-tab" data-tab="settings" role="tab" aria-selected="false" type="button"><svg class="i"><use href="#i-settings"/></svg>تنظیمات</button>
+        <button class="admin-tab admin-tab--active" data-tab="lessons" id="tabbtn-lessons" role="tab" aria-selected="true" aria-controls="tab-lessons" type="button"><svg class="i"><use href="#i-calendar"/></svg><span class="admin-tab__full">برنامه و تکالیف</span><span class="admin-tab__short">برنامه</span></button>
+        <button class="admin-tab" data-tab="bells" id="tabbtn-bells" role="tab" aria-selected="false" aria-controls="tab-bells" type="button"><svg class="i"><use href="#i-bell"/></svg><span class="admin-tab__full">زنگ‌ها</span><span class="admin-tab__short">زنگ‌ها</span></button>
+        <button class="admin-tab" data-tab="calendar" id="tabbtn-calendar" role="tab" aria-selected="false" aria-controls="tab-calendar" type="button"><svg class="i"><use href="#i-grid"/></svg><span class="admin-tab__full">تقویم ماهانه</span><span class="admin-tab__short">تقویم</span></button>
+        <button class="admin-tab" data-tab="tasks" id="tabbtn-tasks" role="tab" aria-selected="false" aria-controls="tab-tasks" type="button"><svg class="i"><use href="#i-hourglass"/></svg><span class="admin-tab__full">مهلت‌ها</span><span class="admin-tab__short">مهلت‌ها</span><span class="admin-tab__count" data-count="tasks" hidden></span></button>
+        <button class="admin-tab" data-tab="announcements" id="tabbtn-announcements" role="tab" aria-selected="false" aria-controls="tab-announcements" type="button"><svg class="i"><use href="#i-megaphone"/></svg><span class="admin-tab__full">اطلاعیه‌ها</span><span class="admin-tab__short">اطلاعیه‌ها</span><span class="admin-tab__count" data-count="announcements" hidden></span></button>
+        <button class="admin-tab" data-tab="handouts" id="tabbtn-handouts" role="tab" aria-selected="false" aria-controls="tab-handouts" type="button"><svg class="i"><use href="#i-book"/></svg><span class="admin-tab__full">جزوات و تمارین</span><span class="admin-tab__short">جزوات</span><span class="admin-tab__count" data-count="handouts" hidden></span></button>
+        <button class="admin-tab" data-tab="subjects" id="tabbtn-subjects" role="tab" aria-selected="false" aria-controls="tab-subjects" type="button"><svg class="i"><use href="#i-layers"/></svg><span class="admin-tab__full">درس‌ها</span><span class="admin-tab__short">درس‌ها</span><span class="admin-tab__count" data-count="subjects" hidden></span></button>
+        <button class="admin-tab" data-tab="apikeys" id="tabbtn-apikeys" role="tab" aria-selected="false" aria-controls="tab-apikeys" type="button"><svg class="i"><use href="#i-key"/></svg><span class="admin-tab__full">کلیدهای API</span><span class="admin-tab__short">کلیدها</span></button>
+        <button class="admin-tab" data-tab="settings" id="tabbtn-settings" role="tab" aria-selected="false" aria-controls="tab-settings" type="button"><svg class="i"><use href="#i-settings"/></svg><span class="admin-tab__full">تنظیمات</span><span class="admin-tab__short">تنظیمات</span></button>
       </nav>
 
-      <!-- ===== Calendar tab ===== -->
-      <section class="admin-panel hidden" id="tab-calendar" role="tabpanel">
-        <div class="admin-card">
-          <div class="cal-head">
-            <button class="btn btn--ghost btn--sm" id="calPrev" type="button" aria-label="ماه قبل">› قبل</button>
-            <h2 class="admin-card__title cal-title" id="calTitle" style="margin:0;">…</h2>
-            <button class="btn btn--ghost btn--sm" id="calNext" type="button" aria-label="ماه بعد">بعد ‹</button>
-            <button class="btn btn--ghost btn--sm" id="calToday" type="button">این ماه</button>
+      <!-- ===== برنامه و تکالیف ===== -->
+      <section class="admin-panel" id="tab-lessons" role="tabpanel" aria-labelledby="tabbtn-lessons">
+        <div class="admin-page-head">
+          <div>
+            <h2 class="admin-page-head__title">برنامه و تکالیف</h2>
+            <p class="admin-page-head__sub">درسِ هر زنگ را از فهرستِ همان خانه انتخاب کنید و تکلیفِ آن روز را با دکمه‌ی «تکلیف» بنویسید.</p>
           </div>
-          <p class="field__hint" style="margin:6px 0 12px;">
-            نمای ماهانه — روی هر روز بزنید تا زنگ‌ها و مهلت‌هایش را ببینید و مهلت جدید اضافه کنید. روزهای تعطیل (پنجشنبه و جمعه) کم‌رنگ‌ترند.
-          </p>
-          <div class="cal-week" aria-hidden="true">
-            <span>ش</span><span>ی</span><span>د</span><span>س</span><span>چ</span><span>پ</span><span>ج</span>
-          </div>
-          <div class="cal-grid" id="calGrid"></div>
-          <div class="cal-legend">
-            <span><i class="cal-dot cal-dot--lesson"></i> روز کلاسی</span>
-            <span><i class="cal-dot cal-dot--task"></i> مهلت</span>
-            <span><i class="cal-dot cal-dot--task cal-dot--high"></i> مهلت مهم</span>
-            <span><i class="cal-dot cal-dot--more"></i> چند مهلت</span>
+          <div class="admin-page-head__tools">
+            <div class="week-nav__group" role="group" aria-label="پیمایش هفته‌ها">
+              <button class="icon-btn" id="weekPrev" type="button" aria-label="هفته‌ی قبل" title="هفته‌ی قبل"><svg class="i"><use href="#i-chevron-right"/></svg></button>
+              <span class="week-range"><span class="week-range__label" id="weekLabel">هفته‌ی جاری</span><span class="week-range__dates" id="weekDates"></span></span>
+              <button class="icon-btn" id="weekNext" type="button" aria-label="هفته‌ی بعد" title="هفته‌ی بعد"><svg class="i"><use href="#i-chevron-left"/></svg></button>
+            </div>
+            <button class="btn btn--ghost btn--sm hidden" id="weekToday" type="button"><svg class="i"><use href="#i-target"/></svg><span>هفته‌ی جاری</span></button>
           </div>
         </div>
-        <div class="admin-card">
-          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-hourglass"/></svg></span><span>مهلت‌های این ماه</span></h2>
-          <div class="admin-list" id="calMonthTasks"></div>
-        </div>
-      </section>
 
-      <!-- ===== Lessons tab ===== -->
-      <section class="admin-panel" id="tab-lessons" role="tabpanel">
+        <div class="status-banner status-banner--warn hidden" id="weekHint" role="status">
+          <span class="status-banner__icon" aria-hidden="true"><svg class="i"><use href="#i-hourglass"/></svg></span>
+          <span class="status-banner__text"><b>زنگ‌های این هفته تمام شده است.</b>تکلیفِ جدید را برای «هفته‌ی بعد» ثبت کنید.</span>
+          <span class="status-banner__actions"><button class="btn btn--ghost btn--sm" id="weekHintGo" type="button">برو به هفته‌ی بعد</button></span>
+        </div>
+
+        <div class="setup-banner hidden" id="setupBanner" role="region" aria-label="راه‌اندازی اولیه"></div>
+
         <div class="admin-card">
-          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-calendar"/></svg></span><span>برنامه هفتگی کلاس</span></h2>
-          <div class="week-nav" role="group" aria-label="پیمایش هفته‌ها">
-            <button class="btn btn--ghost btn--sm" id="weekPrev" type="button" title="هفته‌ی قبل">‹ هفته قبل</button>
-            <span class="week-nav__label" id="weekLabel">هفته‌ی جاری</span>
-            <button class="btn btn--ghost btn--sm hidden" id="weekToday" type="button">برو به هفته‌ی جاری</button>
-            <button class="btn btn--ghost btn--sm" id="weekNext" type="button" title="هفته‌ی بعد">هفته بعد ›</button>
+          <div class="admin-card__head">
+            <div class="admin-card__heading">
+              <span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-calendar"/></svg></span>
+              <div class="admin-card__heading-text">
+                <h3 class="admin-card__title">برنامه‌ی هفتگی</h3>
+                <p class="admin-card__sub">ساعتِ هر زنگ از تب «زنگ‌ها» گرفته می‌شود. برای خالی‌کردنِ یک خانه «— خالی —» را انتخاب کنید.</p>
+              </div>
+            </div>
+            <div class="admin-card__tools"><span class="tag tag--accent" id="gridCountTag"></span></div>
           </div>
-          <p class="field__hint hidden" id="weekHint" style="margin-top:-10px;">زنگ‌های این هفته تمام شده؛ تکلیفِ جدید را برای «هفته‌ی بعد» ثبت کنید. <button class="btn btn--ghost btn--sm" id="weekHintGo" type="button">برو به هفته‌ی بعد</button></p>
-          <p class="field__hint" style="margin-top:-10px;">
-            درس هر خانه را از فهرست انتخاب کنید — ساعت‌ها خودکار از تب «زنگ‌ها» گرفته می‌شوند. برای خالی‌کردن یک خانه «—» را انتخاب کنید. اگر زنگی هفته‌به‌هفته بین دو درس می‌چرخد (مثل هندسه/دفاعی)، درس دوم را از فهرست «گردشی» همان خانه انتخاب کنید.
-          </p>
-          <p class="field__hint" style="margin-top:-6px;">
-            دکمه‌ی سبز یعنی برای آن روز تکلیف ثبت شده. تاریخِ واقعیِ هر روز کنار نامش آمده: خانه‌ها مربوط به <b>همان هفته‌ای</b> هستند که بالا انتخاب شده — پنل وقتی زنگ‌های هفته تمام شده باشد خودش روی هفته‌ی پیشِ رو باز می‌شود، ولی برچسب‌ها همیشه تقویمی‌اند («هفته‌ی جاری» = هفته‌ی امروز).
-          </p>
-          <div class="setup-banner hidden" id="setupBanner" role="region" aria-label="راه‌اندازی اولیه"></div>
-          <div class="tt-wrap admin-tt-wrap">
-            <div class="tt-scroll admin-tt-scroll">
+
+          <details class="help">
+            <summary><svg class="i"><use href="#i-info"/></svg>راهنمای ویرایشِ برنامه<svg class="i help__chev"><use href="#i-chevron-down"/></svg></summary>
+            <div class="help__body">
+              <ul class="help__list">
+                <li class="help__item"><svg class="i"><use href="#i-check"/></svg><span><b>درسِ هر خانه:</b> از فهرستِ بالای خانه انتخاب کنید؛ خانه رنگِ همان درس را می‌گیرد. تغییرات با «ذخیره‌ی برنامه» ثبت می‌شوند.</span></li>
+                <li class="help__item"><svg class="i"><use href="#i-repeat"/></svg><span><b>زنگِ گردشی:</b> اگر زنگی هفته‌به‌هفته بین دو درس می‌چرخد (مثل هندسه و دفاعی)، درسِ دوم را از فهرستِ کوچک‌ترِ «گردشی» همان خانه انتخاب کنید. چرخشِ آن در تب «تنظیمات» دیده می‌شود.</span></li>
+                <li class="help__item"><svg class="i"><use href="#i-clipboard"/></svg><span><b>تکلیف:</b> دکمه‌ی «تکلیف» پایینِ هر خانه، تکلیفِ همان روز را باز می‌کند. چیپِ سبز یعنی برای آن روز تکلیف ثبت شده است.</span></li>
+                <li class="help__item"><svg class="i"><use href="#i-calendar"/></svg><span><b>تاریخِ خانه‌ها:</b> خانه‌ها مربوط به هفته‌ای هستند که بالا انتخاب شده و تاریخِ هر روز کنارِ نامش نوشته شده است. وقتی زنگ‌های هفته تمام شده باشد، پنل خودش روی هفته‌ی پیشِ رو باز می‌شود.</span></li>
+              </ul>
+            </div>
+          </details>
+
+          <div class="admin-tt-wrap">
+            <div class="admin-tt-scroll">
               <table class="grid-editor" id="gridEditor" aria-label="ویرایش برنامه هفتگی">
                 <thead id="gridHead"></thead>
                 <tbody id="gridBody"></tbody>
               </table>
             </div>
           </div>
-          <div class="btn-row" style="margin-top:14px;">
-            <button class="btn btn--primary" type="button" id="gridSave"><svg class="i"><use href="#i-check"/></svg> ذخیره کل برنامه</button>
-            <span class="field__hint" id="gridStatus"></span>
+
+          <div class="save-bar" id="gridSaveBar">
+            <span class="save-bar__status" id="gridStatus" role="status"></span>
+            <button class="btn btn--primary" type="button" id="gridSave"><svg class="i"><use href="#i-check"/></svg><span>ذخیره‌ی برنامه</span></button>
           </div>
         </div>
 
         <div class="admin-card">
-          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-clipboard"/></svg></span><span>تکالیف ثبت‌شده</span></h2>
-          <p class="field__hint" style="margin-top:-8px;">تکالیفِ <span id="hwWeekNote">هفته‌ی جاری</span> — برای ویرایش هرکدام، در جدول بالا روی دکمه 📝 همان خانه بزنید.</p>
+          <div class="admin-card__head">
+            <div class="admin-card__heading">
+              <span class="title-chip sub-mint" aria-hidden="true"><svg class="i"><use href="#i-clipboard"/></svg></span>
+              <div class="admin-card__heading-text">
+                <h3 class="admin-card__title">تکالیفِ این هفته</h3>
+                <p class="admin-card__sub">تکالیفِ <span id="hwWeekNote">هفته‌ی جاری</span>، گروه‌شده بر اساسِ روز. برای ویرایش، روی دکمه‌ی «تکلیف» همان درس بزنید.</p>
+              </div>
+            </div>
+            <div class="admin-card__tools"><span class="tag tag--ok" id="hwCountTag"></span></div>
+          </div>
           <div class="admin-list" id="lessonsList"></div>
         </div>
       </section>
 
-      <!-- ===== Bells tab ===== -->
-      <section class="admin-panel hidden" id="tab-bells" role="tabpanel">
-        <div class="admin-card">
-          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-bell"/></svg></span><span>زنگ‌های هفته</span></h2>
-          <p class="field__hint" style="margin-top:-10px;">
-            ساختار کلاس خودتان را بسازید: هر روز چند زنگ دارد و هر زنگ چه ساعتی شروع و پایان می‌یابد. برنامه‌ی هفتگی و زنگ‌های گردشی بر اساس همین زنگ‌ها ساخته می‌شوند. ترتیب زنگ‌ها بر اساس ساعت شروعِ همان روز چیده می‌شود. اگر زنگی را حذف کنید، درسِ آن زنگ فقط از برنامه پنهان می‌شود (از بین نمی‌رود).
-          </p>
-          <div class="bells-days" id="bellsDays"></div>
-          <div class="btn-row" style="margin-top:14px;flex-wrap:wrap;">
-            <button class="btn btn--primary" type="button" id="bellsSave"><svg class="i"><use href="#i-check"/></svg> ذخیره‌ی زنگ‌ها</button>
-            <button class="btn" type="button" id="bellsTemplate" title="۴ زنگ ۷۵ دقیقه‌ای از ۰۷:۴۵ تا ۱۳:۴۵ برای شنبه تا چهارشنبه"><svg class="i"><use href="#i-zap"/></svg> الگوی ۴ زنگ (شنبه تا چهارشنبه)</button>
-            <button class="btn btn--ghost" type="button" id="bellsReset"><svg class="i"><use href="#i-refresh"/></svg> بازخوانی از سرور</button>
+      <!-- ===== زنگ‌ها ===== -->
+      <section class="admin-panel hidden" id="tab-bells" role="tabpanel" aria-labelledby="tabbtn-bells">
+        <div class="admin-page-head">
+          <div>
+            <h2 class="admin-page-head__title">زنگ‌ها</h2>
+            <p class="admin-page-head__sub">ساعتِ شروع و پایانِ زنگ‌های هر روز را تنظیم کنید؛ برنامه‌ی هفتگی و زنگ‌های گردشی بر اساسِ همین زنگ‌ها ساخته می‌شوند.</p>
           </div>
-          <span class="field__hint" id="bellsStatus"></span>
+          <div class="admin-page-head__tools"><span class="tag tag--accent" id="bellsTag"></span></div>
+        </div>
+        <div class="admin-card">
+          <div class="admin-card__head">
+            <div class="admin-card__heading">
+              <span class="title-chip sub-cream" aria-hidden="true"><svg class="i"><use href="#i-bell"/></svg></span>
+              <div class="admin-card__heading-text">
+                <h3 class="admin-card__title">ساختارِ روزهای هفته</h3>
+                <p class="admin-card__sub">زنگ‌ها بر اساسِ ساعتِ شروع مرتب می‌شوند. حذفِ یک زنگ، درسِ آن زنگ را فقط از برنامه پنهان می‌کند و از بین نمی‌برد.</p>
+              </div>
+            </div>
+            <div class="admin-card__tools">
+              <button class="btn btn--ghost btn--sm" id="bellsTemplate" type="button" title="۴ زنگِ ۷۵ دقیقه‌ای از ۰۷:۴۵ تا ۱۳:۴۵ برای شنبه تا چهارشنبه"><svg class="i"><use href="#i-zap"/></svg><span>الگوی ۴ زنگ</span></button>
+              <button class="btn btn--ghost btn--sm" id="bellsReset" type="button"><svg class="i"><use href="#i-refresh"/></svg><span>بازخوانی</span></button>
+            </div>
+          </div>
+          <div class="bells-days" id="bellsDays"></div>
+          <div class="admin-card__foot">
+            <span class="status-note" id="bellsStatus" role="status"></span>
+            <button class="btn btn--primary" type="button" id="bellsSave"><svg class="i"><use href="#i-check"/></svg><span>ذخیره‌ی زنگ‌ها</span></button>
+          </div>
         </div>
       </section>
 
-      <!-- ===== Tasks tab ===== -->
-      <section class="admin-panel hidden" id="tab-tasks" role="tabpanel">
+      <!-- ===== تقویم ماهانه ===== -->
+      <section class="admin-panel hidden" id="tab-calendar" role="tabpanel" aria-labelledby="tabbtn-calendar">
+        <div class="admin-page-head">
+          <div>
+            <h2 class="admin-page-head__title">تقویم ماهانه</h2>
+            <p class="admin-page-head__sub">روی هر روز بزنید تا زنگ‌ها، تکالیف و مهلت‌هایش را ببینید یا برای همان روز مهلتِ جدیدی بسازید. روزهای تعطیل کم‌رنگ‌ترند.</p>
+          </div>
+          <div class="admin-page-head__tools">
+            <div class="cal-nav" role="group" aria-label="پیمایش ماه‌ها">
+              <button class="icon-btn" id="calPrev" type="button" aria-label="ماه قبل" title="ماه قبل"><svg class="i"><use href="#i-chevron-right"/></svg></button>
+              <span class="cal-title" id="calTitle">…</span>
+              <button class="icon-btn" id="calNext" type="button" aria-label="ماه بعد" title="ماه بعد"><svg class="i"><use href="#i-chevron-left"/></svg></button>
+            </div>
+            <button class="btn btn--ghost btn--sm" id="calToday" type="button"><svg class="i"><use href="#i-target"/></svg><span>این ماه</span></button>
+          </div>
+        </div>
         <div class="admin-card">
-          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-hourglass"/></svg></span><span>ایجاد مهلت / تکلیف زمان‌دار</span></h2>
+          <div class="cal-week" aria-hidden="true">
+            <span>ش</span><span>ی</span><span>د</span><span>س</span><span>چ</span><span>پ</span><span>ج</span>
+          </div>
+          <div class="cal-grid" id="calGrid"></div>
+          <div class="cal-legend">
+            <span><i class="cal-dot cal-dot--lesson"></i>زنگِ کلاس</span>
+            <span><i class="cal-dot cal-dot--hw"></i>تکلیف</span>
+            <span><i class="cal-dot cal-dot--task"></i>مهلت</span>
+            <span><i class="cal-dot cal-dot--high"></i>مهلتِ مهم</span>
+            <span><i class="cal-dot cal-dot--more"></i>چند موردِ بیشتر</span>
+          </div>
+        </div>
+        <div class="admin-card">
+          <div class="admin-card__head">
+            <div class="admin-card__heading">
+              <span class="title-chip sub-cream" aria-hidden="true"><svg class="i"><use href="#i-hourglass"/></svg></span>
+              <div class="admin-card__heading-text">
+                <h3 class="admin-card__title">مهلت‌های این ماه</h3>
+                <p class="admin-card__sub">همه‌ی مهلت‌های ماهِ انتخاب‌شده، از نزدیک‌ترین دورترین.</p>
+              </div>
+            </div>
+            <div class="admin-card__tools"><span class="tag tag--accent" id="calTasksTag"></span></div>
+          </div>
+          <div class="admin-list" id="calMonthTasks"></div>
+        </div>
+      </section>
+
+      <!-- ===== مهلت‌ها ===== -->
+      <section class="admin-panel admin-panel--split hidden" id="tab-tasks" role="tabpanel" aria-labelledby="tabbtn-tasks">
+        <div class="admin-page-head">
+          <div>
+            <h2 class="admin-page-head__title">مهلت‌ها</h2>
+            <p class="admin-page-head__sub">امتحان، آزمونک، پروژه و هر کارِ زمان‌دار را با تاریخِ شمسی ثبت کنید؛ دانش‌آموزان شمارشِ معکوسِ آن را در صفحه‌ی خودشان می‌بینند.</p>
+          </div>
+        </div>
+        <div class="admin-card">
+          <div class="admin-card__head admin-card__head--plain">
+            <div class="admin-card__heading">
+              <span class="title-chip" id="taskFormChip" aria-hidden="true"><svg class="i"><use href="#i-plus"/></svg></span>
+              <h3 class="admin-card__title"><span id="taskFormTitle">مهلتِ جدید</span></h3>
+            </div>
+          </div>
           <form id="taskForm" novalidate>
             <input type="hidden" id="taskId">
+            <input type="hidden" id="taskKind" value="research">
+            <input type="hidden" id="taskPriority" value="normal">
+            <div class="field">
+              <span class="field__label">نوع <span class="field__req">*</span></span>
+              <div class="choices" id="taskKindChoices" role="radiogroup" aria-label="نوع مهلت">
+                <label class="choice"><input class="choice__input" type="radio" name="taskKindOpt" value="exam"><span class="choice__box"><svg class="i"><use href="#i-edit"/></svg>امتحان</span></label>
+                <label class="choice"><input class="choice__input" type="radio" name="taskKindOpt" value="quiz"><span class="choice__box"><svg class="i"><use href="#i-zap"/></svg>آزمونک</span></label>
+                <label class="choice"><input class="choice__input" type="radio" name="taskKindOpt" value="submission"><span class="choice__box"><svg class="i"><use href="#i-download"/></svg>تحویل</span></label>
+                <label class="choice"><input class="choice__input" type="radio" name="taskKindOpt" value="project"><span class="choice__box"><svg class="i"><use href="#i-layers"/></svg>پروژه</span></label>
+                <label class="choice"><input class="choice__input" type="radio" name="taskKindOpt" value="research" checked><span class="choice__box"><svg class="i"><use href="#i-search"/></svg>تحقیق</span></label>
+                <label class="choice"><input class="choice__input" type="radio" name="taskKindOpt" value="presentation"><span class="choice__box"><svg class="i"><use href="#i-mic"/></svg>ارائه</span></label>
+              </div>
+            </div>
             <div class="form-grid">
               <div class="field">
-                <label class="field__label" for="taskKind">نوع <span class="field__req">*</span></label>
-                <select class="select" id="taskKind" required>
-                  <option value="research">تحقیق</option>
-                  <option value="project">پروژه</option>
-                  <option value="presentation">ارائه</option>
-                  <option value="exam">امتحان</option>
-                  <option value="quiz">آزمونک</option>
-                  <option value="submission">تحویل</option>
-                </select>
+                <label class="field__label" for="taskSubject">درسِ مرتبط</label>
+                <select class="select" id="taskSubject"></select>
               </div>
               <div class="field">
-                <label class="field__label" for="taskSubject">درس مرتبط</label>
-                <select class="select" id="taskSubject"></select>
+                <span class="field__label" id="taskPriorityLabel">اولویت</span>
+                <div class="seg-ctl" id="taskPrioritySeg" role="radiogroup" aria-labelledby="taskPriorityLabel">
+                  <label class="seg-ctl__opt"><input class="seg-ctl__input" type="radio" name="taskPriorityOpt" value="low"><span>کم</span></label>
+                  <label class="seg-ctl__opt"><input class="seg-ctl__input" type="radio" name="taskPriorityOpt" value="normal" checked><span>معمولی</span></label>
+                  <label class="seg-ctl__opt"><input class="seg-ctl__input" type="radio" name="taskPriorityOpt" value="high"><span>مهم</span></label>
+                </div>
               </div>
               <div class="field" style="grid-column: 1 / -1;">
                 <label class="field__label" for="taskTitle">عنوان <span class="field__req">*</span></label>
-                <input class="input" id="taskTitle" required maxlength="200">
+                <input class="input" id="taskTitle" required maxlength="200" placeholder="مثلاً: امتحانِ فصلِ سوم">
               </div>
               <div class="field" style="grid-column: 1 / -1;">
                 <label class="field__label" for="taskDesc">توضیحات</label>
-                <textarea class="textarea" id="taskDesc" maxlength="4000"></textarea>
+                <textarea class="textarea" id="taskDesc" maxlength="4000" placeholder="چه چیزی باید آماده شود؟"></textarea>
               </div>
-              <div class="field">
-                <label class="field__label" for="taskDueField">مهلت (تاریخ و ساعت شمسی) <span class="field__req">*</span></label>
+              <div class="field" style="grid-column: 1 / -1;">
+                <label class="field__label" for="taskDueField">مهلت (تاریخ و ساعتِ شمسی) <span class="field__req">*</span></label>
                 <div id="taskDueField"></div>
-                <span class="field__hint">تقویم شمسی؛ ساعت به وقت تهران ذخیره می‌شود.</span>
-              </div>
-              <div class="field">
-                <label class="field__label" for="taskPriority">اولویت</label>
-                <select class="select" id="taskPriority">
-                  <option value="low">کم</option>
-                  <option value="normal" selected>معمولی</option>
-                  <option value="high">مهم</option>
-                </select>
+                <span class="field__hint"><svg class="i"><use href="#i-clock"/></svg>ساعت به وقتِ تهران ذخیره می‌شود.</span>
               </div>
             </div>
-            <div class="btn-row">
-              <button class="btn btn--primary" type="submit" id="taskSubmit">ذخیره</button>
-              <button class="btn btn--ghost" type="button" id="taskReset">پاک‌کردن فرم</button>
+            <div class="form-foot">
+              <button class="btn btn--ghost" type="button" id="taskReset"><svg class="i"><use href="#i-refresh"/></svg><span>پاک‌کردنِ فرم</span></button>
+              <button class="btn btn--primary" type="submit" id="taskSubmit"><svg class="i"><use href="#i-check"/></svg><span id="taskSubmitText">ثبتِ مهلت</span></button>
             </div>
           </form>
         </div>
         <div class="admin-card">
-          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-list"/></svg></span><span>مهلت‌های موجود</span></h2>
+          <div class="admin-card__head">
+            <div class="admin-card__heading">
+              <span class="title-chip sub-blue" aria-hidden="true"><svg class="i"><use href="#i-list"/></svg></span>
+              <div class="admin-card__heading-text">
+                <h3 class="admin-card__title">مهلت‌های ثبت‌شده</h3>
+                <p class="admin-card__sub">مواردِ گذشته جمع شده‌اند؛ با «بایگانی» می‌توانید یک مهلت را از فهرستِ دانش‌آموزان بردارید و بعد برگردانید.</p>
+              </div>
+            </div>
+            <div class="admin-card__tools"><span class="tag tag--accent" id="tasksTag"></span></div>
+          </div>
           <div class="admin-list" id="tasksList"></div>
         </div>
       </section>
 
-      <!-- ===== Announcements tab ===== -->
-      <section class="admin-panel hidden" id="tab-announcements" role="tabpanel">
+      <!-- ===== اطلاعیه‌ها ===== -->
+      <section class="admin-panel admin-panel--split hidden" id="tab-announcements" role="tabpanel" aria-labelledby="tabbtn-announcements">
+        <div class="admin-page-head">
+          <div>
+            <h2 class="admin-page-head__title">اطلاعیه‌ها</h2>
+            <p class="admin-page-head__sub">اطلاعیه برای همه‌ی دانش‌آموزان نمایش داده می‌شود؛ اطلاعیه‌ی سنجاق‌شده همیشه بالای فهرست می‌ماند.</p>
+          </div>
+        </div>
         <div class="admin-card">
-          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-megaphone"/></svg></span><span>انتشار اطلاعیه</span></h2>
+          <div class="admin-card__head admin-card__head--plain">
+            <div class="admin-card__heading">
+              <span class="title-chip sub-pink" id="annFormChip" aria-hidden="true"><svg class="i"><use href="#i-plus"/></svg></span>
+              <h3 class="admin-card__title"><span id="annFormTitle">اطلاعیه‌ی جدید</span></h3>
+            </div>
+          </div>
           <form id="annForm" novalidate>
             <input type="hidden" id="annId">
             <div class="field">
               <label class="field__label" for="annTitle">عنوان <span class="field__req">*</span></label>
-              <input class="input" id="annTitle" required maxlength="200">
+              <input class="input" id="annTitle" required maxlength="200" placeholder="مثلاً: لغوِ کلاسِ پنجشنبه">
             </div>
             <div class="field">
               <label class="field__label" for="annBody">متن اطلاعیه <span class="field__req">*</span></label>
-              <textarea class="textarea" id="annBody" required maxlength="4000"></textarea>
+              <textarea class="textarea" id="annBody" required maxlength="4000" placeholder="متنِ اطلاعیه را اینجا بنویسید…"></textarea>
             </div>
-            <div class="field">
-              <label class="field__label" style="display:flex;align-items:center;gap:8px;cursor:pointer;">
-                <input type="checkbox" id="annPinned" style="width:18px;height:18px;accent-color:#8A6FB8;">
-                سنجاق کردن در بالای صفحه
-              </label>
-            </div>
-            <div class="btn-row">
-              <button class="btn btn--primary" type="submit" id="annSubmit">انتشار</button>
-              <button class="btn btn--ghost" type="button" id="annReset">پاک‌کردن فرم</button>
+            <label class="switch">
+              <input class="switch__input" type="checkbox" id="annPinned">
+              <span class="switch__track" aria-hidden="true"></span>
+              <span>سنجاق‌کردن در بالای صفحه</span>
+            </label>
+            <div class="form-foot">
+              <button class="btn btn--ghost" type="button" id="annReset"><svg class="i"><use href="#i-refresh"/></svg><span>پاک‌کردنِ فرم</span></button>
+              <button class="btn btn--primary" type="submit" id="annSubmit"><svg class="i"><use href="#i-send"/></svg><span id="annSubmitText">انتشار</span></button>
             </div>
           </form>
         </div>
         <div class="admin-card">
-          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-message"/></svg></span><span>اطلاعیه‌های منتشرشده</span></h2>
+          <div class="admin-card__head">
+            <div class="admin-card__heading">
+              <span class="title-chip sub-pink" aria-hidden="true"><svg class="i"><use href="#i-megaphone"/></svg></span>
+              <div class="admin-card__heading-text">
+                <h3 class="admin-card__title">اطلاعیه‌های منتشرشده</h3>
+                <p class="admin-card__sub">به‌ترتیبِ انتشار؛ جدیدترین در بالا.</p>
+              </div>
+            </div>
+            <div class="admin-card__tools"><span class="tag tag--accent" id="annsTag"></span></div>
+          </div>
           <div class="admin-list" id="annsList"></div>
         </div>
       </section>
 
-      <!-- ===== Handouts tab ===== -->
-      <section class="admin-panel hidden" id="tab-handouts" role="tabpanel">
+      <!-- ===== جزوات و تمارین ===== -->
+      <section class="admin-panel admin-panel--split hidden" id="tab-handouts" role="tabpanel" aria-labelledby="tabbtn-handouts">
+        <div class="admin-page-head">
+          <div>
+            <h2 class="admin-page-head__title">جزوات و تمارین</h2>
+            <p class="admin-page-head__sub">فایلِ جزوه، تمرین یا پاسخ‌نامه را بارگذاری کنید؛ دانش‌آموزان آن را در بخشِ جزوه‌های صفحه‌ی خودشان می‌بینند.</p>
+          </div>
+        </div>
         <div class="admin-card">
-          <h2 class="admin-card__title" id="handoutFormTitle"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-file"/></svg></span><span>افزودن جزوه/تمرین</h2>
-          <form id="handoutForm" novalidate class="form-grid">
+          <div class="admin-card__head admin-card__head--plain">
+            <div class="admin-card__heading">
+              <span class="title-chip sub-green" id="handoutFormChip" aria-hidden="true"><svg class="i"><use href="#i-plus"/></svg></span>
+              <h3 class="admin-card__title"><span id="handoutFormTitle">جزوه‌ی جدید</span></h3>
+            </div>
+          </div>
+          <form id="handoutForm" novalidate>
             <input type="hidden" id="handoutId">
             <div class="field">
-              <label class="field__label" for="handoutTitle">عنوان جزوه <span class="field__req">*</span></label>
-              <input class="input" id="handoutTitle" required maxlength="200" placeholder="مثلاً: خلاصه‌ی فصل ۳ ریاضی یا تمرین‌های جلسه‌ی بعد">
+              <label class="field__label" for="handoutTitle">عنوان <span class="field__req">*</span></label>
+              <input class="input" id="handoutTitle" required maxlength="200" placeholder="مثلاً: خلاصه‌ی فصلِ ۳ ریاضی">
             </div>
             <div class="field">
               <label class="field__label" for="handoutSubject">درس (اختیاری)</label>
               <select class="select" id="handoutSubject"><option value="">— بدون درس —</option></select>
             </div>
-            <div class="field" style="grid-column: 1 / -1;">
+            <div class="field">
               <label class="field__label" for="handoutDesc">توضیحات (اختیاری)</label>
-              <textarea class="textarea" id="handoutDesc" maxlength="4000"></textarea>
+              <textarea class="textarea" id="handoutDesc" maxlength="4000" placeholder="توضیحِ کوتاهی درباره‌ی این جزوه…"></textarea>
             </div>
-            <div class="field" style="grid-column: 1 / -1;">
-              <label class="field__label">فایل‌ها (PDF / آفیس / تصویر / فشرده / فیلم و صوت — <span id="handoutLimitNote">هر فایل تا ۲۰ مگابایت</span>)</label>
-              <div class="upload-row" id="handoutUploadRow"></div>
+            <div class="field">
+              <span class="field__label">فایل‌ها</span>
+              <button class="dropzone" id="handoutAddFile" type="button" aria-label="افزودن فایل">
+                <span class="dropzone__icon" aria-hidden="true"><svg class="i"><use href="#i-upload"/></svg></span>
+                <span class="dropzone__text"><b>افزودنِ فایل</b><span>کلیک کنید یا فایل را همین‌جا رها کنید — PDF، آفیس، تصویر، فشرده، فیلم و صوت</span></span>
+              </button>
               <input type="file" id="handoutFile" class="hidden" multiple
                 accept=".png,.jpg,.jpeg,.webp,.gif,.pdf,.txt,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,.rar,.7z,.mp4,.mkv,.webm,.mov,.mp3,.wav,.m4a,.ogg,.epub">
-              <div class="btn-row" style="margin-top:8px;">
-                <button class="btn btn--ghost btn--sm" type="button" id="handoutAddFile"><svg class="i"><use href="#i-paperclip"/></svg> افزودن فایل</button>
-              </div>
-              <div class="admin-list" id="handoutExistingFiles" style="margin-top:10px;"></div>
+              <div class="upload-row" id="handoutUploadRow"></div>
+              <div class="admin-list" id="handoutExistingFiles"></div>
+              <span class="field__hint">سقفِ هر فایل: <span id="handoutLimitNote">۱٫۵ مگابایت</span></span>
             </div>
-            <div class="btn-row" style="grid-column: 1 / -1;">
-              <button class="btn btn--primary" type="submit" id="handoutSubmit">ذخیره جزوه</button>
-              <button class="btn btn--ghost" type="button" id="handoutReset">پاک‌کردن فرم</button>
+            <div class="form-foot">
+              <button class="btn btn--ghost" type="button" id="handoutReset"><svg class="i"><use href="#i-refresh"/></svg><span>پاک‌کردنِ فرم</span></button>
+              <button class="btn btn--primary" type="submit" id="handoutSubmit"><svg class="i"><use href="#i-check"/></svg><span id="handoutSubmitText">ذخیره‌ی جزوه</span></button>
             </div>
           </form>
         </div>
         <div class="admin-card">
-          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-book"/></svg></span><span>جزوات و تمارین بارگذاری‌شده</span></h2>
+          <div class="admin-card__head">
+            <div class="admin-card__heading">
+              <span class="title-chip sub-green" aria-hidden="true"><svg class="i"><use href="#i-book"/></svg></span>
+              <div class="admin-card__heading-text">
+                <h3 class="admin-card__title">جزوه‌های بارگذاری‌شده</h3>
+                <p class="admin-card__sub">آخرین بارگذاری‌شده‌ها در بالا.</p>
+              </div>
+            </div>
+            <div class="admin-card__tools"><span class="tag tag--accent" id="handoutsTag"></span></div>
+          </div>
           <div class="admin-list" id="handoutsList"></div>
         </div>
       </section>
 
-      <!-- ===== Subjects tab ===== -->
-      <section class="admin-panel hidden" id="tab-subjects" role="tabpanel">
+      <!-- ===== درس‌ها ===== -->
+      <section class="admin-panel admin-panel--split hidden" id="tab-subjects" role="tabpanel" aria-labelledby="tabbtn-subjects">
+        <div class="admin-page-head">
+          <div>
+            <h2 class="admin-page-head__title">درس‌ها</h2>
+            <p class="admin-page-head__sub">فهرستِ درس‌های کلاس را با رنگِ دلخواه بسازید؛ هر درس در برنامه، تقویم و صفحه‌ی دانش‌آموز با همین رنگ دیده می‌شود.</p>
+          </div>
+        </div>
         <div class="admin-card">
-          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-layers"/></svg></span><span>افزودن درس جدید</span></h2>
-          <form id="subjectForm" novalidate class="form-grid">
+          <div class="admin-card__head admin-card__head--plain">
+            <div class="admin-card__heading">
+              <span class="title-chip sub-lavender" aria-hidden="true"><svg class="i"><use href="#i-plus"/></svg></span>
+              <h3 class="admin-card__title">درسِ جدید</h3>
+            </div>
+          </div>
+          <form id="subjectForm" novalidate>
+            <input type="hidden" id="subjectColor" value="lavender">
             <div class="field">
               <label class="field__label" for="subjectName">نام درس <span class="field__req">*</span></label>
               <input class="input" id="subjectName" required maxlength="60" placeholder="مثلاً: نجوم">
             </div>
             <div class="field">
-              <label class="field__label" for="subjectColor">رنگ درس <span class="field__req">*</span></label>
-              <select class="select" id="subjectColor">
-                <option value="lavender">بنفش روشن</option>
-                <option value="blue">آبی ملایم</option>
-                <option value="mint">سبز نعنایی</option>
-                <option value="pink">صورتی ملایم</option>
-                <option value="cream">کرمی</option>
-                <option value="green">سبز روشن</option>
-              </select>
+              <span class="field__label" id="subjectColorLabel">رنگ درس <span class="field__req">*</span></span>
+              <div class="swatches" id="subjectSwatches" role="radiogroup" aria-labelledby="subjectColorLabel">
+                <label class="swatch" title="بنفش روشن"><input class="swatch__input" type="radio" name="subjectColorOpt" value="lavender" checked aria-label="بنفش روشن"><span class="swatch__dot sub-lavender"><svg class="i"><use href="#i-check"/></svg></span></label>
+                <label class="swatch" title="آبی ملایم"><input class="swatch__input" type="radio" name="subjectColorOpt" value="blue" aria-label="آبی ملایم"><span class="swatch__dot sub-blue"><svg class="i"><use href="#i-check"/></svg></span></label>
+                <label class="swatch" title="سبز نعنایی"><input class="swatch__input" type="radio" name="subjectColorOpt" value="mint" aria-label="سبز نعنایی"><span class="swatch__dot sub-mint"><svg class="i"><use href="#i-check"/></svg></span></label>
+                <label class="swatch" title="صورتی ملایم"><input class="swatch__input" type="radio" name="subjectColorOpt" value="pink" aria-label="صورتی ملایم"><span class="swatch__dot sub-pink"><svg class="i"><use href="#i-check"/></svg></span></label>
+                <label class="swatch" title="کرمی"><input class="swatch__input" type="radio" name="subjectColorOpt" value="cream" aria-label="کرمی"><span class="swatch__dot sub-cream"><svg class="i"><use href="#i-check"/></svg></span></label>
+                <label class="swatch" title="سبز روشن"><input class="swatch__input" type="radio" name="subjectColorOpt" value="green" aria-label="سبز روشن"><span class="swatch__dot sub-green"><svg class="i"><use href="#i-check"/></svg></span></label>
+              </div>
+              <div class="subject-preview">
+                <div class="subject-card sub-lavender" id="subjectPreview">
+                  <span class="subject-card__swatch" aria-hidden="true"><svg class="i"><use href="#i-book"/></svg></span>
+                  <span class="subject-card__text">
+                    <span class="subject-card__name" id="subjectPreviewName">نامِ درس</span>
+                    <span class="subject-card__meta">در برنامه و صفحه‌ی دانش‌آموز</span>
+                  </span>
+                </div>
+                <span class="subject-preview__label">پیش‌نمایش</span>
+              </div>
             </div>
-            <div class="btn-row" style="grid-column:1/-1;">
-              <button class="btn btn--primary" type="submit">افزودن درس</button>
+            <div class="form-foot">
+              <button class="btn btn--primary" type="submit"><svg class="i"><use href="#i-plus"/></svg><span>افزودنِ درس</span></button>
             </div>
           </form>
         </div>
         <div class="admin-card">
-          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-bookmark"/></svg></span><span>درس‌های تعریف‌شده</span></h2>
-          <div class="admin-list" id="subjectsList"></div>
+          <div class="admin-card__head">
+            <div class="admin-card__heading">
+              <span class="title-chip sub-lavender" aria-hidden="true"><svg class="i"><use href="#i-layers"/></svg></span>
+              <div class="admin-card__heading-text">
+                <h3 class="admin-card__title">درس‌های تعریف‌شده</h3>
+                <p class="admin-card__sub">تعدادِ زنگِ هر درس در هفته‌ی جاری کنارِ نامش آمده است.</p>
+              </div>
+            </div>
+            <div class="admin-card__tools"><span class="tag tag--accent" id="subjectsTag"></span></div>
+          </div>
+          <div class="subject-grid" id="subjectsList"></div>
         </div>
       </section>
 
-      <!-- ===== API keys tab ===== -->
-      <section class="admin-panel hidden" id="tab-apikeys" role="tabpanel">
-        <div class="admin-card">
-          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-key"/></svg></span><span>کلیدهای API (برای ربات/برنامه‌های بیرونی)</span></h2>
-          <p class="admin-note">
-            با کلید API می‌توانید برنامه‌ی کلاس، تکالیف و اطلاعیه‌ها را از هر برنامه‌ی دیگری بخوانید
-            (مثلاً ربات تلگرام) یا از بیرون مهلت/اطلاعیه ثبت کنید. کلید مثل گذرواژه است —
-            آن را با کسی که نمی‌شناسید به‌اشتراک نگذارید. ساخته که شد، فقط همین یک‌بار نشان داده می‌شود؛
-            کپی‌اش کنید و جایی امن نگه دارید.
-          </p>
-          <form id="apiKeyForm" novalidate>
-            <div class="field">
-              <label class="field__label" for="apiKeyLabel">نام کلید (مثلاً «ربات تلگرام»)</label>
-              <input class="input" id="apiKeyLabel" maxlength="60" placeholder="ربات تلگرام" autocomplete="off">
-            </div>
-            <div class="field">
-              <label class="field__label" for="apiKeyScopes">دسترسی</label>
-              <select class="select" id="apiKeyScopes">
-                <option value="read" selected>فقط خواندن (read)</option>
-                <option value="read,write">خواندن + نوشتن (read+write)</option>
-              </select>
-            </div>
-            <div class="btn-row">
-              <button class="btn btn--primary" type="submit"><svg class="i"><use href="#i-key"/></svg> ساخت کلید جدید</button>
-            </div>
-          </form>
-          <div id="apiKeyNew" class="hidden" style="margin-top:12px;"></div>
+      <!-- ===== کلیدهای API ===== -->
+      <section class="admin-panel admin-panel--split hidden" id="tab-apikeys" role="tabpanel" aria-labelledby="tabbtn-apikeys">
+        <div class="admin-page-head">
+          <div>
+            <h2 class="admin-page-head__title">کلیدهای API</h2>
+            <p class="admin-page-head__sub">برای وصل‌کردنِ ربات یا برنامه‌ی بیرونی (مثلاً رباتِ تلگرام) به کلاس. کلید مثلِ گذرواژه است؛ ساخته‌که‌شد فقط یک‌بار نشان داده می‌شود.</p>
+          </div>
         </div>
         <div class="admin-card">
-          <h2 class="admin-card__title">کلیدهای فعال</h2>
+          <div class="admin-card__head admin-card__head--plain">
+            <div class="admin-card__heading">
+              <span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-key"/></svg></span>
+              <h3 class="admin-card__title">ساختِ کلیدِ جدید</h3>
+            </div>
+          </div>
+          <details class="help">
+            <summary><svg class="i"><use href="#i-info"/></svg>کلیدِ API چیست و چه دسترسی‌ای می‌دهد؟<svg class="i help__chev"><use href="#i-chevron-down"/></svg></summary>
+            <div class="help__body">
+              <ul class="help__list">
+                <li class="help__item"><svg class="i"><use href="#i-eye"/></svg><span><b>فقط خواندن:</b> برنامه‌ی بیرونی می‌تواند برنامه، تکالیف، مهلت‌ها و اطلاعیه‌ها را بخواند.</span></li>
+                <li class="help__item"><svg class="i"><use href="#i-edit"/></svg><span><b>خواندن و نوشتن:</b> علاوه بر خواندن، می‌تواند از بیرون مهلت و اطلاعیه ثبت کند.</span></li>
+                <li class="help__item"><svg class="i"><use href="#i-shield"/></svg><span><b>امنیت:</b> کلید را با کسی که نمی‌شناسید به‌اشتراک نگذارید. بعد از ساخت فقط همان یک‌بار نشان داده می‌شود؛ کپی‌اش کنید و جایی امن نگه دارید.</span></li>
+              </ul>
+            </div>
+          </details>
+          <form id="apiKeyForm" novalidate>
+            <input type="hidden" id="apiKeyScopes" value="read">
+            <div class="field">
+              <label class="field__label" for="apiKeyLabel">نامِ کلید</label>
+              <input class="input" id="apiKeyLabel" maxlength="60" placeholder="مثلاً: رباتِ تلگرام" autocomplete="off">
+            </div>
+            <div class="field">
+              <span class="field__label" id="apiKeyScopesLabel">دسترسی</span>
+              <div class="choices choices--2" role="radiogroup" aria-labelledby="apiKeyScopesLabel">
+                <label class="choice"><input class="choice__input" type="radio" name="apiKeyScopeOpt" value="read" checked><span class="choice__box"><svg class="i"><use href="#i-eye"/></svg>فقط خواندن</span></label>
+                <label class="choice"><input class="choice__input" type="radio" name="apiKeyScopeOpt" value="read,write"><span class="choice__box"><svg class="i"><use href="#i-edit"/></svg>خواندن + نوشتن</span></label>
+              </div>
+            </div>
+            <div class="form-foot">
+              <button class="btn btn--primary" type="submit"><svg class="i"><use href="#i-key"/></svg><span>ساختِ کلید</span></button>
+            </div>
+          </form>
+          <div id="apiKeyNew" class="key-reveal hidden" role="status"></div>
+        </div>
+        <div class="admin-card">
+          <div class="admin-card__head">
+            <div class="admin-card__heading">
+              <span class="title-chip sub-blue" aria-hidden="true"><svg class="i"><use href="#i-shield"/></svg></span>
+              <div class="admin-card__heading-text">
+                <h3 class="admin-card__title">کلیدهای ساخته‌شده</h3>
+                <p class="admin-card__sub">کلیدِ از کار افتاده را هر وقت خواستید دوباره فعال کنید.</p>
+              </div>
+            </div>
+            <div class="admin-card__tools"><span class="tag tag--accent" id="apiKeysTag"></span></div>
+          </div>
           <div class="admin-list" id="apiKeysList"></div>
         </div>
       </section>
 
-      <!-- ===== Settings tab ===== -->
-      <section class="admin-panel hidden" id="tab-settings" role="tabpanel">
+      <!-- ===== تنظیمات ===== -->
+      <section class="admin-panel hidden" id="tab-settings" role="tabpanel" aria-labelledby="tabbtn-settings">
+        <div class="admin-page-head">
+          <div>
+            <h2 class="admin-page-head__title">تنظیمات</h2>
+            <p class="admin-page-head__sub">نامِ کلاس و پیامِ خوش‌آمد، انبارِ فایلِ تلگرام و زنگ‌های گردشی.</p>
+          </div>
+        </div>
+
         <div class="admin-card">
-          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-settings"/></svg></span><span>تنظیمات ظاهر سایت</span></h2>
+          <div class="admin-card__head">
+            <div class="admin-card__heading">
+              <span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-settings"/></svg></span>
+              <div class="admin-card__heading-text">
+                <h3 class="admin-card__title">ظاهرِ سایت</h3>
+                <p class="admin-card__sub">این متن‌ها در صفحه‌ی دانش‌آموز دیده می‌شوند.</p>
+              </div>
+            </div>
+          </div>
           <form id="settingsForm" novalidate>
-            <div class="field">
-              <label class="field__label" for="setClassName">نام کلاس</label>
-              <input class="input" id="setClassName" maxlength="120">
+            <div class="form-grid">
+              <div class="field">
+                <label class="field__label" for="setClassName">نام کلاس</label>
+                <input class="input" id="setClassName" maxlength="120" placeholder="مثلاً: کلاسِ یازدهمِ ریاضی">
+              </div>
+              <div class="field">
+                <label class="field__label" for="setWelcome">پیام خوش‌آمد (بالای سایت)</label>
+                <input class="input" id="setWelcome" maxlength="200">
+              </div>
+              <div class="field" style="grid-column: 1 / -1;">
+                <label class="field__label" for="setNote">یادداشت پایین (اختیاری)</label>
+                <input class="input" id="setNote" maxlength="300">
+              </div>
             </div>
-            <div class="field">
-              <label class="field__label" for="setWelcome">پیام خوش‌آمد (بالای سایت)</label>
-              <input class="input" id="setWelcome" maxlength="200">
-            </div>
-            <div class="field">
-              <label class="field__label" for="setNote">یادداشت پایین (اختیاری)</label>
-              <input class="input" id="setNote" maxlength="300">
-            </div>
-            <div class="btn-row">
-              <button class="btn btn--primary" type="submit">ذخیره تنظیمات</button>
+            <div class="form-foot">
+              <button class="btn btn--primary" type="submit"><svg class="i"><use href="#i-check"/></svg><span>ذخیره‌ی تنظیمات</span></button>
             </div>
           </form>
         </div>
 
         <div class="admin-card">
-          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-cloud"/></svg></span><span>انبار فایل تلگرام (فضای بیشتر)</span></h2>
-          <p class="admin-note">
-            پیوست‌ها به‌جای دیتابیس کوچک، به چتِ خصوصی خودتان در تلگرام فرستاده می‌شوند و فقط
-            شناسه‌شان اینجا ذخیره می‌شود؛ دانش‌آموز موقع دانلود، فایل را از تلگرام می‌گیرد.
-            سقف هر فایل از ۱.۵ مگابایت به <b>۲۰ مگابایت</b> می‌رسد.
-            راه‌اندازی: ۱) در تلگرام به <span dir="ltr">@BotFather</span> پیام <span dir="ltr">/newbot</span> بدهید و توکن را بردارید.
-            ۲) به باتِ خودتان <span dir="ltr">/start</span> بزنید. ۳) توکن را همین‌جا بچسبانید و «دریافت chat id» را بزنید.
-          </p>
-          <div id="tgStatus" class="admin-note"></div>
+          <div class="admin-card__head">
+            <div class="admin-card__heading">
+              <span class="title-chip sub-blue" aria-hidden="true"><svg class="i"><use href="#i-cloud"/></svg></span>
+              <div class="admin-card__heading-text">
+                <h3 class="admin-card__title">انبارِ فایلِ تلگرام</h3>
+                <p class="admin-card__sub">پیوست‌ها به چتِ خصوصیِ شما در تلگرام فرستاده می‌شوند و فقط شناسه‌شان اینجا ذخیره می‌شود؛ سقفِ هر فایل از ۱٫۵ مگابایت به ۲۰ مگابایت می‌رسد.</p>
+              </div>
+            </div>
+          </div>
+          <details class="help">
+            <summary><svg class="i"><use href="#i-info"/></svg>راه‌اندازی در سه گام<svg class="i help__chev"><use href="#i-chevron-down"/></svg></summary>
+            <div class="help__body">
+              <ol class="help__list help__list--steps">
+                <li class="help__item"><span class="help__n">۱</span><span>در تلگرام به <span dir="ltr">@BotFather</span> پیامِ <span dir="ltr">/newbot</span> را بدهید و توکنِ بات را بردارید.</span></li>
+                <li class="help__item"><span class="help__n">۲</span><span>به باتِ خودتان <span dir="ltr">/start</span> بزنید.</span></li>
+                <li class="help__item"><span class="help__n">۳</span><span>توکن را در فرمِ زیر بچسبانید و «دریافتِ chat id» را بزنید؛ بعد «ذخیره» را بزنید.</span></li>
+              </ol>
+            </div>
+          </details>
+          <div id="tgStatus" class="status-banner status-banner--off" role="status"></div>
           <form id="tgForm" novalidate>
-            <div class="field">
-              <label class="field__label" for="tgToken">توکن بات (از BotFather)</label>
-              <input class="input" id="tgToken" dir="ltr" placeholder="123456789:AAE..." autocomplete="off">
+            <div class="form-grid">
+              <div class="field">
+                <label class="field__label" for="tgToken">توکن بات (از BotFather)</label>
+                <input class="input input--mono" id="tgToken" dir="ltr" placeholder="123456789:AAE..." autocomplete="off">
+              </div>
+              <div class="field">
+                <label class="field__label" for="tgChat">شناسه چت (chat id)</label>
+                <input class="input input--mono" id="tgChat" dir="ltr" placeholder="123456789" autocomplete="off">
+              </div>
             </div>
-            <div class="field">
-              <label class="field__label" for="tgChat">شناسه چت (chat id)</label>
-              <input class="input" id="tgChat" dir="ltr" placeholder="123456789" autocomplete="off">
-            </div>
-            <div class="btn-row">
-              <button class="btn btn--primary" type="submit">ذخیره</button>
-              <button class="btn btn--ghost" type="button" id="tgDiscover">دریافت chat id</button>
-              <button class="btn btn--ghost" type="button" id="tgTest">تست اتصال</button>
-              <button class="btn btn--danger" type="button" id="tgDisable">غیرفعال‌کردن</button>
+            <div class="form-foot">
+              <button class="btn btn--danger" type="button" id="tgDisable"><svg class="i"><use href="#i-x"/></svg><span>غیرفعال‌کردن</span></button>
+              <span class="form-foot__spacer"></span>
+              <button class="btn btn--ghost" type="button" id="tgDiscover"><svg class="i"><use href="#i-search"/></svg><span>دریافتِ chat id</span></button>
+              <button class="btn btn--ghost" type="button" id="tgTest"><svg class="i"><use href="#i-zap"/></svg><span>تستِ اتصال</span></button>
+              <button class="btn btn--primary" type="submit"><svg class="i"><use href="#i-check"/></svg><span>ذخیره</span></button>
             </div>
           </form>
         </div>
 
         <div class="admin-card">
-          <h2 class="admin-card__title"><span class="title-chip" aria-hidden="true"><svg class="i"><use href="#i-refresh"/></svg></span><span>زنگ‌های گردشی</span></h2>
-          <p class="admin-note">
-            این زنگ‌ها هفته‌به‌هفته بین دو درس می‌چرخند. اگر برنامه‌ی مدرسه با چیزی که سایت نشان می‌دهد فرق دارد
-            (مثلاً تعطیلی، جابه‌جایی معلم یا هفته‌ی گم‌شده)، با یک کلیک هفته‌ی فعلی را درست کنید —
-            دانش‌آموزها فقط درسِ واقعی همین هفته را می‌بینند.
-          </p>
-          <div id="rotationList"></div>
-          <div class="btn-row">
-            <button class="btn btn--primary" type="button" id="rotationFlip"><svg class="i"><use href="#i-refresh"/></svg> هفته‌ی فعلی را جابه‌جا کن</button>
+          <div class="admin-card__head">
+            <div class="admin-card__heading">
+              <span class="title-chip sub-mint" aria-hidden="true"><svg class="i"><use href="#i-repeat"/></svg></span>
+              <div class="admin-card__heading-text">
+                <h3 class="admin-card__title">زنگ‌های گردشی</h3>
+                <p class="admin-card__sub">زنگ‌هایی که هفته‌به‌هفته بین دو درس می‌چرخند. اگر برنامه‌ی مدرسه با سایت فرق دارد (تعطیلی، جابه‌جاییِ معلم یا هفته‌ی گم‌شده)، هفته‌ی فعلی را با یک کلیک جابه‌جا کنید.</p>
+              </div>
+            </div>
+          </div>
+          <div id="rotationList" class="rot-list"></div>
+          <div class="admin-card__foot">
+            <span class="status-note" id="rotationStatus"></span>
+            <button class="btn btn--primary" type="button" id="rotationFlip"><svg class="i"><use href="#i-repeat"/></svg><span>جابه‌جاییِ هفته‌ی فعلی</span></button>
           </div>
         </div>
       </section>
     </div>
   </main>
 
-  <!-- homework editor overlay -->
+  <!-- ادیتور تکلیف -->
   <div class="overlay" id="hwOverlay" role="dialog" aria-modal="true" aria-labelledby="hwTitle" hidden>
     <div class="sheet">
       <div class="sheet__grip" aria-hidden="true"></div>
       <div class="sheet__head">
-        <h2 class="sheet__title" id="hwTitle">تکلیف درس</h2>
-        <button class="sheet__close" id="hwClose" aria-label="بستن">✕</button>
+        <span class="sheet__chip title-chip" id="hwChip" aria-hidden="true"><svg class="i"><use href="#i-clipboard"/></svg></span>
+        <div class="sheet__heading">
+          <h2 class="sheet__title" id="hwTitle">تکلیف</h2>
+          <p class="sheet__title-sub" id="hwSub"></p>
+        </div>
+        <button class="sheet__close" id="hwClose" aria-label="بستن" type="button"><svg class="i"><use href="#i-x"/></svg></button>
       </div>
-      <div class="sheet__body">
-        <form id="hwForm" novalidate>
-          <div id="hwDateNote" class="hidden"></div>
+      <form id="hwForm" class="sheet__form" novalidate>
+        <div class="sheet__body">
+          <div id="hwDateNote" class="hw-date hidden"></div>
           <div class="field">
             <label class="field__label" for="hwTitleInput">عنوان تکلیف <span class="field__req">*</span></label>
-            <input class="input" id="hwTitleInput" required maxlength="200">
+            <input class="input" id="hwTitleInput" required maxlength="200" placeholder="مثلاً: تمرین‌های صفحه‌ی ۴۲ تا ۴۴">
           </div>
           <div class="field">
             <label class="field__label" for="hwDesc">توضیحات کامل</label>
-            <textarea class="textarea" id="hwDesc" maxlength="4000" placeholder="شرح کامل تکلیف برای دانش‌آموزان…"></textarea>
+            <textarea class="textarea" id="hwDesc" maxlength="4000" placeholder="شرحِ کاملِ تکلیف برای دانش‌آموزان…"></textarea>
           </div>
-          <div class="field">
-            <label class="field__label" for="hwPages">صفحات کتاب</label>
-            <input class="input" id="hwPages" maxlength="200" placeholder="مثلاً: صفحه ۴۲ تا ۴۴">
+          <div class="form-grid">
+            <div class="field">
+              <label class="field__label" for="hwPages">صفحات کتاب</label>
+              <input class="input" id="hwPages" maxlength="200" placeholder="مثلاً: صفحه ۴۲ تا ۴۴">
+            </div>
+            <div class="field">
+              <label class="field__label" for="hwLimitWrap">پیوست‌ها</label>
+              <span class="input input--static" id="hwLimitWrap">هر فایل تا <span id="hwLimitNote">۱٫۵ مگابایت</span></span>
+            </div>
           </div>
           <div class="field">
             <label class="field__label" for="hwInstructions">دستورالعمل تکلیف</label>
-            <textarea class="textarea" id="hwInstructions" maxlength="2000" style="min-height:70px;"></textarea>
+            <textarea class="textarea textarea--sm" id="hwInstructions" maxlength="2000"></textarea>
           </div>
           <div class="field">
             <label class="field__label" for="hwNotes">یادداشت سرِ کلاس</label>
-            <textarea class="textarea" id="hwNotes" maxlength="2000" style="min-height:70px;"></textarea>
+            <textarea class="textarea textarea--sm" id="hwNotes" maxlength="2000" placeholder="این یادداشت فقط در همین پنل دیده می‌شود."></textarea>
           </div>
           <div class="field">
-            <label class="field__label">پیوست‌ها (تصویر / PDF / آفیس — <span id="hwLimitNote">هر فایل تا ۲۰ مگابایت</span>)</label>
-            <div class="upload-row" id="hwUploadRow"></div>
+            <button class="dropzone" id="hwAddFile" type="button" aria-label="افزودن پیوست">
+              <span class="dropzone__icon" aria-hidden="true"><svg class="i"><use href="#i-upload"/></svg></span>
+              <span class="dropzone__text"><b>افزودنِ پیوست</b><span>کلیک کنید یا فایل را همین‌جا رها کنید — تصویر، PDF و آفیس</span></span>
+            </button>
             <input type="file" id="hwFile" class="hidden" multiple
               accept=".png,.jpg,.jpeg,.webp,.gif,.pdf,.txt,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,.rar,.7z,.mp4,.mkv,.webm,.mov,.mp3,.wav,.m4a,.ogg,.epub">
-            <div class="btn-row" style="margin-top:8px;">
-              <button class="btn btn--ghost btn--sm" type="button" id="hwAddFile"><svg class="i"><use href="#i-paperclip"/></svg> افزودن فایل</button>
-            </div>
-            <div class="admin-list" id="hwExistingFiles" style="margin-top:10px;"></div>
+            <div class="upload-row" id="hwUploadRow"></div>
+            <div class="admin-list" id="hwExistingFiles"></div>
           </div>
-          <div class="btn-row" style="margin-top:6px;">
-            <button class="btn btn--primary" type="submit" id="hwSubmit">ذخیره تکلیف</button>
-            <button class="btn btn--danger" type="button" id="hwDelete">حذف تکلیف</button>
-          </div>
-        </form>
-      </div>
+        </div>
+        <div class="sheet__foot sheet__foot--between">
+          <button class="btn btn--danger" type="button" id="hwDelete"><svg class="i"><use href="#i-trash"/></svg><span>حذف تکلیف</span></button>
+          <button class="btn btn--primary" type="submit" id="hwSubmit"><svg class="i"><use href="#i-check"/></svg><span id="hwSubmitText">ذخیره تکلیف</span></button>
+        </div>
+      </form>
     </div>
   </div>
 
-  <!-- calendar day sheet -->
+  <!-- شیت روزِ تقویم -->
   <div class="overlay" id="dayOverlay" role="dialog" aria-modal="true" aria-labelledby="dayTitle" hidden>
     <div class="sheet">
       <div class="sheet__grip" aria-hidden="true"></div>
       <div class="sheet__head">
-        <h2 class="sheet__title" id="dayTitle">روز</h2>
-        <button class="sheet__close" id="dayClose" aria-label="بستن">✕</button>
+        <span class="sheet__chip title-chip sub-blue" aria-hidden="true"><svg class="i"><use href="#i-grid"/></svg></span>
+        <div class="sheet__heading">
+          <h2 class="sheet__title" id="dayTitle">روز</h2>
+          <p class="sheet__title-sub" id="daySub"></p>
+        </div>
+        <button class="sheet__close" id="dayClose" aria-label="بستن" type="button"><svg class="i"><use href="#i-x"/></svg></button>
       </div>
       <div class="sheet__body" id="dayBody"></div>
     </div>
   </div>
 
-  <!-- confirm dialog -->
-  <div class="overlay overlay--dialog" id="confirmOverlay" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" hidden>
-    <div class="sheet confirm-dialog">
-      <div class="sheet__head" style="border-bottom:none;">
-        <h2 class="sheet__title" id="confirmTitle" style="font-size:16px;">تأیید عملیات</h2>
-      </div>
-      <div class="sheet__body" style="padding-top:0;">
-        <p id="confirmText" style="margin:0 0 18px;">آیا مطمئن هستید؟</p>
-        <div class="btn-row">
-          <button class="btn btn--danger" id="confirmYes" type="button">بله، انجام بده</button>
-          <button class="btn btn--ghost" id="confirmNo" type="button">بی‌خیال</button>
-        </div>
+  <!-- دیالوگ تأیید -->
+  <div class="overlay overlay--dialog" id="confirmOverlay" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmText" hidden>
+    <div class="sheet confirm-box">
+      <div class="confirm-icon" aria-hidden="true"><svg class="i"><use href="#i-alert"/></svg></div>
+      <h2 class="confirm-title" id="confirmTitle">تأیید عملیات</h2>
+      <p class="confirm-text" id="confirmText"></p>
+      <div class="confirm-actions">
+        <button class="btn btn--danger" id="confirmYes" type="button">بله، انجام بده</button>
+        <button class="btn btn--ghost" id="confirmNo" type="button">بی‌خیال</button>
       </div>
     </div>
   </div>
 
-  <!-- ===== نوار پیشرفت بارگذاری فایل ===== -->
+  <!-- نوار پیشرفت بارگذاری فایل -->
   <div class="overlay overlay--dialog" id="uploadOverlay" role="dialog" aria-modal="true" aria-labelledby="uploadTitle" hidden>
     <div class="sheet upload-box">
-      <div class="upload-box__icon" aria-hidden="true"><svg class="i"><use href="#i-download"/></svg></div>
-      <h2 class="sheet__title" id="uploadTitle" style="font-size:16px;">در حال بارگذاری فایل…</h2>
+      <div class="upload-box__icon" aria-hidden="true"><svg class="i"><use href="#i-upload"/></svg></div>
+      <h2 class="sheet__title" id="uploadTitle">در حال بارگذاری فایل…</h2>
       <div class="upload-box__file" id="uploadFileName">—</div>
       <div class="upload-box__count" id="uploadCount"></div>
       <div class="upload-bar" aria-hidden="true"><div class="upload-bar__fill" id="uploadBarFill"></div></div>
-      <div class="upload-box__meta"><span id="uploadPct">۰٪</span><span id="uploadBytes"></span></div>
-      <div class="btn-row" style="justify-content:center;">
+      <div class="upload-box__meta"><span id="uploadPct"></span><span id="uploadBytes"></span></div>
+      <div class="btn-row upload-box__actions">
         <button class="btn btn--ghost btn--sm" type="button" id="uploadCancel">لغو بارگذاری</button>
       </div>
     </div>
